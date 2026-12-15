@@ -1,0 +1,39 @@
+# Additive Factory
+ 
+## Browser demo (matches the hosted preview)
+Run `npm run demo` with Node 24 and open http://127.0.0.1:3001/ or /admin/ on that address. No dependency installation needed for the bundled files. Demo edits and enquiries stay in browser storage. app.jsx builds into dist/.
+
+## Source files
+Guide.jsx contains the 15 SVG animations and captions. model.js contains the Three.js hero. Both versions use style.css. Run `npm ci` and `npm run build` only when rebuilding from source.
+
+## Separate Node and SQLite version
+backend-app.jsx builds into public/. server.cjs serves the site and stores enquiries and content.
+
+Use Node.js 24 LTS. The compiled site is included. From this extracted folder in Windows PowerShell run
+
+    $env:ADMIN_PASSWORD = Read-Host "Choose a private admin password (14+ characters)"
+    npm start
+
+Visit http://127.0.0.1:3000 and http://127.0.0.1:3000/admin . Keep the terminal open. Use Ctrl+C to stop. Set the same password environment variable on each restart. Use a long random password without surrounding spaces.
+
+The editor publishes text immediately and stores enquiries in factory.db. Back up that file while stopped. Refresh the inbox manually. No email delivery, user roles or draft history. Catalogue adapted from https://www.additivefactory.in/ and its services, industries, about and contact pages. Confirm timing and commercial details before launch. Use a fresh folder. Existing saved content overrides catalogue.json. The model is illustrative.
+
+For source changes run npm ci then npm run build. Edit app.jsx, model.js and style.css. The backend uses built-in Node SQLite. Use a persistent writable directory with a single server process. Before public use configure HTTPS via reverse proxy, individual client throttling, secure secrets, database backups and privacy/retention terms. The demo limiter counts requests per connection IP including a shared proxy. HOST and PORT can override the local listener.
+
+Facility.jsx contains the animated layer study and six process diagrams. Edit facility, equipment1–6 and spec1–6 in the CMS.
+
+## Interactive studio
+Studio.jsx builds the 3D service scenes, sample finishes and local STL/OBJ viewer. Software.js provides a simplified renderer when WebGL2 is unavailable. Large meshes may show fewer faces in software mode. Dimensions are axis-aligned bounds in the file's coordinate units. Choose units before submitting. The previews and material colours are illustrative. Prices require manual review.
+
+The browser demo keeps metadata only. In the backend edition, submitting the form stores an optional attachment with the enquiry in SQLite. Sign in at /admin/ and use Download in Enquiries. Only test with non-sensitive samples. Before opening uploads to the public add storage quotas, malware scanning, stronger server-side file validation, retention rules and access controls.
+
+## V9 dashboard
+Open /admin/ and choose Load sample leads in demo mode. Remove samples clears only those fictional records. The backend uses actual enquiries and requires the password. Back up factory.db before upgrading an existing installation. Run V9 with that database in the app directory to retain existing enquiries.
+
+Choose an enquiry to enter status, internal notes, follow-up date and an INR total. Enter the scope, delivery, tax and validity terms manually. Save & print PDF opens the browser print dialog. Choose Save as PDF. The quote includes only the service summary, customer email, terms, total, reference and business contact details. There is one editable quote per lead, no automatic delivery or version history. CSV exports exclude staff notes but include customer details. Keep exports private. Follow-ups appear on the dashboard without external notifications.
+
+## V10 service pages
+Choose Explore next to any service, or open /services/industrial-3d-printing/ directly. Each page includes the model, a checklist, two FAQs and a quote form. Edit the copy under Site content using the individual service tabs. routes.json defines stable addresses. npm run build regenerates the HTML entry points and metadata from catalogue.json via pages.cjs. Changes saved through the dashboard update the live page in the browser. Review the new example copy before public use.
+
+## V10.1 interactive service studies
+Each service has its own #lab section, three selectable application guides and four process milestones. Lab.jsx provides the animations and examples. The service tabs in Site content use title | description for the new two-part fields. The sample geometry and numbers are educational, not facility specifications, production estimates or pricing rules. Check technical copy with the business before a public launch.

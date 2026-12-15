@@ -1,0 +1,139 @@
+import {software} from './Software'
+import React,{useState,useEffect,useRef} from 'react'
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {STLLoader} from 'three/addons/loaders/STLLoader.js'
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
+
+const materials=[
+ ['Nylon','SLS','Functional prototypes','Try a clip, hinge or mounting bracket. The powder supports overhangs as the part builds. Expect a fine, grainy surface.',0xe7e4d9,.93],
+ ['Resin','SLA / DLP','Fine surface detail','Check embossed lettering, small features and cosmetic surfaces on a presentation model.',0x27bde6,.18],
+ ['ABS','FDM','Full-size fit checks','Check the size and mounting points of a housing before tooling. Layer lines can remain visible.',0x536277,.62],
+ ['Polyurethane','Vacuum casting','Short production runs','Reproduce a master pattern in a silicone mould for a series of housings or display samples.',0xff9856,.34]
+]
+const blue=0x09b8f7,steel=0x9bb5c9,ink=0x284768
+function bracket(){
+ const s=new T.Shape()
+ s.moveTo(-1,-.7);s.lineTo(1,-.7);s.lineTo(1,-.34);s.lineTo(.46,.58);s.absarc(0,.35,.515,.46,Math.PI-.46,false);s.lineTo(-1,-.34);s.closePath()
+ const h=new T.Path();h.absarc(0,.35,.26,0,Math.PI*2,true);s.holes.push(h)
+ return new T.ExtrudeGeometry(s,{depth:.58,bevelThickness:.04,bevelSize:.04,bevelSegments:4,curveSegments:48}).translate(0,0,-.29)
+}
+function assemble(world,id,shape){
+ function add(g,c,x=0,y=0,z=0){
+ const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:c===steel?.48:.07,roughness:.42,side:T.DoubleSide}))
+ world.add(m);m.position.set(x,y,z);return m}
+ const box=(x,y,z,w,h,d,c=steel)=>add(new RoundedBoxGeometry(w,h,d,2,.035),c,x,y,z)
+ const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,42),c,x,y,z)
+ if(id===6){
+ let group=shape.clone(true);group.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=new T.MeshStandardMaterial({color:0x68ccef,side:T.DoubleSide})}})
+ world.add(group);return ()=>{}}
+ if(id===5){
+ let g=new T.Shape();g.absarc(0,0,1.3,0,Math.PI*2)
+ for(let j=0;j<9;j++){let h=new T.Path(),ang=j*Math.PI/4;h.absarc(j?Math.cos(ang)*1.01:0,j?Math.sin(ang)*1.01:0,j?.117:.475,0,Math.PI*2,true);g.holes.push(h)}
+ let disc=add(new T.ExtrudeGeometry(g,{depth:.3,bevelSize:.035,bevelThickness:.035,bevelSegments:2,curveSegments:16}),steel);disc.rotation.x=-Math.PI/2;disc.position.y=-.35
+ let hub=add(new T.LatheGeometry([[.48,0],[.71,0],[.71,.09],[.62,.16],[.62,.61],[.59,.65],[.48,.65],[.48,0]].map(v=>new T.Vector2(...v)),64),steel)
+ let ribs=Array.from({length:8},(_,j)=>{let a=(j+.5)*Math.PI/4;let m=box(.76*Math.cos(a),.11,.76*Math.sin(a),.36,.28,.085);m.rotation.y=-a;return m})
+ return i=>{for(let part of [disc,hub,...ribs]){let mat=part.material;mat.color.setHex(materials[i][4]);mat.roughness=materials[i][5];mat.metalness=0}}}
+ const base=box(0,-.89,0,3.65,.17,2.45,ink)
+ for(let j=-5;j<6;j++)box(j*.3,-.8,0,.009,.006,2.22,steel)
+ if(id===0){
+ let m=add(bracket(),blue),ghost=add(bracket(),steel);ghost.material.wireframe=true;ghost.material.transparent=true;ghost.material.opacity=.13
+ let plane=new T.Plane(new T.Vector3(0,-1,0),0);m.material.clippingPlanes=[plane]
+ let head=box(0,0,0,.5,.34,.5),tip=add(new T.CylinderGeometry(.125,.04,.18,24),0xffb549)
+ return t=>{let f=T.MathUtils.clamp((t-.55)/1.7,0,1),y=-.74+1.65*f;plane.constant=y;let x=Math.sin(t*26)*(.96-.62*f);head.position.set(x,y+.37,0);tip.position.set(x,y+.1,0);head.visible=tip.visible=t<2.3;ghost.visible=t<2.3}}
+ if(id===1){
+ let m=add(bracket(),blue),moulds=[-1,1].map(k=>box(k*.68,0,0,1.35,1.58,1.05,steel)),flow=cyl(0,1.06,0,.048,.55,blue)
+ moulds.forEach(m=>{m.material.transparent=true;m.material.opacity=.36;m.material.depthWrite=false})
+ return (t,a,b)=>{m.scale.y=Math.max(.01,a);m.position.y=-.72*(1-a)+b*.19;flow.visible=t>.85&&t<1.85;moulds.forEach((p,j)=>p.position.x=(j?1:-1)*(.68+.62*b))}}
+ if(id===2){
+ let solid=add(bracket(),steel),wire=add(bracket(),blue),bar=box(0,0,0,.018,2,1,blue)
+ wire.material.wireframe=true
+ const p=new T.Plane(new T.Vector3(1,0,0)),q=new T.Plane(new T.Vector3(-1,0,0))
+ solid.material.clippingPlanes=[p];wire.material.clippingPlanes=[q]
+ return(t,a,b)=>{let x=2.24*T.MathUtils.clamp((t-.55)/1.65,0,1)-1.12;bar.position.x=x;bar.visible=t>.55&&t<2.2;p.constant=-x;q.constant=x}}
+ if(id===3){
+ const floors=Array.from({length:5},(_,j)=>[box(0,0,0,2.35,.08,1.45,0xe1edf1),box(0,0,0,2.08,.29,1.25,0x287b9f),...Array.from({length:7},(_,k)=>box((k-3)*.31,0,.64,.035,.31,.045))])
+ const roof=box(0,0,0,2.4,.12,1.55,blue)
+ return(t,a,b)=>{floors.forEach((floor,j)=>floor.forEach((p,k)=>{let u=T.MathUtils.clamp((t-.3-j*.29)*2.35,0,1);p.visible=u>0;p.position.y=-.75+j*.36+(k?.18:0)+.65*(1-u)}));roof.visible=t>1.85;roof.position.y=1.09+.32*(1-b)}}
+ let m=add(bracket(),blue)
+ const jaws=[-1,1].map(k=>{cyl(k*1.42,-.48,0,.115,.62,steel);return box(0,-.28,0,.48,.85,1.2,steel)})
+ let check=box(0,.35,.42,1.35,.025,.025,0x57ffc8)
+ return(t,a,b)=>{m.position.y=.44*(1-Math.min(1,t*1.6));jaws.forEach((p,j)=>p.position.x=(j?1:-1)*(1.64-.36*a));check.visible=b>0}
+}
+export function Viewer({id,value,shape,fallback}){
+ const ref=useRef(),update=useRef(),reset=useRef(),[failed,fail]=useState(false)
+ useEffect(()=>{
+ const canvas=ref.current;if(!canvas)return
+ let r
+ try{
+ const context=canvas.getContext('webgl2',{antialias:true,alpha:true})
+ r=context?new T.WebGLRenderer({canvas,context,antialias:true,alpha:true}):software(canvas)
+ }catch{fail(true);return}
+ r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.6))
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
+ cam.position.set(3.5,id===5?4.8:2.75,id===5?4.2:6.2);cam.lookAt(0,0,0)
+ const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
+ const world=new T.Group();scene.add(world,new T.HemisphereLight(0xffffff,0x779abb,1.85))
+ for(const p of [[4,7,4,2.4],[-4,3,-4,3],[-3,1,4,.8]]){let light=new T.DirectionalLight(0xffffff,p[3]);light.position.set(...p);scene.add(light)}
+ let animate=assemble(world,id,shape)
+ let frame=0
+ function render(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;r.render(scene,cam)})}
+ update.current=t=>{animate(t,T.MathUtils.clamp((t-.8)/.98,0,1),T.MathUtils.clamp((t-1.85)/.76,0,1));render()}
+ reset.current=()=>{orbit.reset();render()}
+ orbit.addEventListener('change',render)
+ const observer=new ResizeObserver(()=>{let w=canvas.clientWidth,h=canvas.clientHeight;if(!h||!w)return;cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h,false);render()});observer.observe(canvas)
+ update.current(value)
+ return()=>{cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null}
+ },[id,shape])
+ useEffect(()=>update.current?.(value),[value])
+ if(failed)return fallback||<p>Enable WebGL for the 3D preview.</p>
+ return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to rotate · Zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
+}
+export function Materials({select}){
+ const [idx,set]=useState(0),m=materials[idx]
+ return <section id="materials"><small>MATERIAL EXPLORER</small><h2>Find the right finish</h2><div className="samples"><Viewer id={5} value={idx}/><div><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">Illustrative finishes. Confirm grade, colour and availability with the team.</p></div></div></section>
+}
+export function parseModel(buffer,name){
+ let obj
+ if(/\.stl$/i.test(name)){
+ if(buffer.byteLength<16)throw Error()
+ if(buffer.byteLength>=84&&new DataView(buffer).getUint32(80,true)*50+84>buffer.byteLength&&!/^\s*solid/i.test(new TextDecoder().decode(buffer.slice(0,120))))throw Error()
+ obj=new T.Group();obj.add(new T.Mesh(new STLLoader().parse(buffer)))
+ }else if(/\.obj$/i.test(name)){
+ let src=new TextDecoder().decode(buffer)
+ if(src.split('\n').some(line=>line.length>8192))throw Error()
+ const raw=new OBJLoader().parse(src);obj=new T.Group()
+ for(let m of [...raw.children])if(m.isMesh)obj.add(m)
+ }else throw Error()
+ let count=0
+ obj.traverse(m=>{if(m.isMesh){const pos=m.geometry.attributes.position;if(!pos||!pos.array.every(Number.isFinite))throw Error();count+=pos.count}})
+ const box=new T.Box3().setFromObject(obj),size=box.getSize(new T.Vector3()),max=Math.max(...size.toArray())
+ if(count<3||count>900000||!Number.isFinite(max)||max<=0)throw Error()
+ obj.scale.setScalar(2.8/max);obj.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-2.8/max)
+ return {obj,dimensions:size.toArray().map(n=>Number(n.toFixed(3))).join(' × ')}
+}
+export function QuoteFields({material,select,model,setModel,demo}){
+const input=useRef(),seq=useRef(0)
+async function load(e){
+ const file=e.target.files[0],token=++seq.current
+ if(!file)return setModel(null)
+ setModel({loading:true})
+ try{
+ if(file.size>8*1024*1024)throw Error()
+ let result=parseModel(await file.arrayBuffer(),file.name)
+ if(token===seq.current)setModel({...result,file})
+ }catch{if(token===seq.current)setModel({error:true})}}
+return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>Quantity<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>
+<label>Model file (optional)<input type="file" ref={input} accept=".stl,.obj" onChange={load}/></label>
+<p className="fine">STL or OBJ · up to 8 MB. {demo?'Local preview only. Only the file name and dimensions go into your demo enquiry.':'Your file is sent with the enquiry when you submit.'}</p>
+{model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">Cannot read this mesh. Choose a valid STL or OBJ under 8 MB and 300,000 triangles, or remove it.</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>Bounds · {model.dimensions}</p><label>File units<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
+export async function quoteData(form,model,demo){
+ const data=Object.fromEntries(new FormData(form))
+ data.service=[data.service,data.material,'Qty '+data.quantity,model?.file&&model.file.name+' · '+model.dimensions+' '+data.units].filter(Boolean).join(' / ')
+ if(!demo&&model?.file){
+ data.filename=model.file.name
+ data.payload=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Read error'));reader.readAsDataURL(model.file)})
+ }
+ return data
+}
