@@ -8,6 +8,8 @@ const template = process.env.CMS_ADMIN_PASSWORD && process.env.BLOB_READ_WRITE_T
  ? base.replace('<script src="/app.js">','<script>window.sharedCMS=true</script><script src="/app.js">') : base
 for (const dir of ['dist','public']) {
   fs.mkdirSync(dir+'/admin',{recursive:true})
+  fs.mkdirSync(dir+'/gallery',{recursive:true})
+  fs.writeFileSync(dir+'/gallery/index.html',template.replace(/<title>.*?<\/title>/,'<title>Our work | Additive Factory</title>'))
   if (dir==='dist' || !fs.existsSync('public/index.html')) fs.writeFileSync(dir+'/index.html',template)
   fs.writeFileSync(dir+'/admin/index.html',template)
   slugs.forEach((slug,i)=>{

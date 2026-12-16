@@ -1,3 +1,4 @@
+import {transfer} from './transfer'
 import {Gallery,localMedia} from './Media'
 import Service,{current} from './Services'
 import Dashboard from './Dashboard'
@@ -12,6 +13,7 @@ import '@fontsource/montserrat/latin-700.css'
 import '@fontsource/roboto-mono/latin-400.css'
 import './style.css'
 async function api(path,data,key){
+if(path==='media'&&data)data=await transfer(data,(op,v)=>api(op,v,key),true)
 let r=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)}:{})
 if(!r.ok)throw Error(r.status===403?'Incorrect password':r.status===429?'Try again in a minute.':'Check your entries and retry.')
 return r.json()}
@@ -34,10 +36,10 @@ effect(()=>{if(!d)return
  const anchor=document.getElementById(location.hash.slice(1));if(anchor)requestAnimationFrame(()=>anchor.scrollIntoView({behavior:'instant'}))
  },[d])
 if(!d)return d===false?'Unable to load website. Please reload.':logo
-return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Infrastructure</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
-<main>{current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>ADDITIVE MANUFACTURING</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Explore services ↓</a></article><Model/></div>
+return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Infrastructure</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
+<main>{/^\/gallery\/?$/.test(location.pathname)?null:current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>ADDITIVE MANUFACTURING</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Explore services ↓</a></article><Model/></div>
 <Facility d={d}/><section id="services"><small>01 / SERVICES</small><h2>What we do</h2><Guide d={d}/></section>
 <Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>Industries we serve</h2><Guide d={d} industry/></section>
 <section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From CAD to delivery</h3><p>{d.workflow}</p></section>
-</>}<Gallery api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
+</>}<Gallery site={d} api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} />:<Site/>)

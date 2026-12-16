@@ -4,6 +4,9 @@ if(!password||password.length<14)throw Error('Set ADMIN_PASSWORD to at least 14 
 db.exec('CREATE TABLE IF NOT EXISTS content(id INTEGER PRIMARY KEY,data TEXT);CREATE TABLE IF NOT EXISTS inbox(id INTEGER PRIMARY KEY, email TEXT,message TEXT,created DEFAULT CURRENT_TIMESTAMP)')
 db.exec("CREATE TABLE IF NOT EXISTS models(id INTEGER PRIMARY KEY, filename TEXT, body BLOB)")
 db.exec("CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY,stage TEXT,amount REAL,due TEXT,notes TEXT,terms TEXT)")
+const {validate,visible}=require('./projects.cjs')
+db.exec("CREATE TABLE IF NOT EXISTS showcase(id TEXT PRIMARY KEY, body BLOB)")
+const gallery=()=>JSON.parse(db.prepare('SELECT data FROM content WHERE id=2').get()?.data||'[]')
 const seed=require('./catalogue.json')
 const hits=new Map()
 setInterval(()=>hits.clear(),60000).unref()
@@ -15,19 +18,25 @@ const route=require('./routes.json').find(slug=>path==='/services/'+slug||path==
 if(route){r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return r.end(fs.readFileSync('public/services/'+route+'/index.html'))}
 const post=q.method==='POST'
 if(!path.startsWith('/api/')){
-let name=['/','/admin','/admin/'].includes(path)?'index.html':path.slice(1)
+let name=['/','/admin','/admin/','/gallery','/gallery/'].includes(path)?'index.html':path.slice(1)
 let mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',woff2:'font/woff2',woff:'font/woff'}[name.split('.').pop()]
 if(!mime||!/^[-\w]+\.\w+$/.test(name)||!fs.existsSync('public/'+name))return send({},404)
 return send(fs.readFileSync('public/'+name),200,mime)}
 const read=()=>({...seed,...JSON.parse(db.prepare('SELECT data FROM content WHERE id=1').get()?.data||JSON.stringify(seed))})
 if(path==='/api/site'&&!post)return send(read())
-if(path==='/api/media'&&!post)return send(db.prepare('SELECT data FROM content WHERE id=2').get()?.data||'[]')
+if(path==='/api/media'&&!post)return send(visible(gallery()))
+if(path==='/api/cms'&&!post){
+ const id=new URL(q.url,'http://localhost').searchParams.get('id')
+ if(!visible(gallery()).some(x=>x.parts?.includes(id)))return send({},404)
+ const row=db.prepare('SELECT body FROM showcase WHERE id=?').get(id)
+ return row?send(Buffer.from(row.body),200,'application/octet-stream'):send({},404)
+}
 let ip=q.socket.remoteAddress
 hits.set(ip,(hits.get(ip)||0)+1)
 if(hits.get(ip)>30)return send({},429)
 if(!post||q.headers['content-type']!=='application/json')return send({},400)
 let chunks=[],n=0
-for await(const c of q){if((n+=c.length)>(path==='/api/contact'?70000000:path==='/api/media'?12000000:240000))return send({},413);chunks.push(c)}
+for await(const c of q){if((n+=c.length)>(path==='/api/contact'?70000000:path==='/api/media'?12000000:path==='/api/chunk'?2900000:240000))return send({},413);chunks.push(c)}
 const b=JSON.parse(Buffer.concat(chunks))
 if(path==='/api/contact'){
 if(typeof b.email!=='string'||b.email.length>254||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.message!=='string'||!b.message.trim()||b.message.length>3000)return send({},400)
@@ -45,10 +54,20 @@ db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
 return send({ok:true})}
 const hash=x=>crypto.createHash('sha256').update(x).digest()
 if(!crypto.timingSafeEqual(hash(q.headers.authorization||''),hash('Bearer '+password)))return send({},403)
+if(path==='/api/manage')return send(gallery())
+if(path==='/api/chunk'){
+ const bytes=Buffer.from(b.part.split(',')[1],'base64')
+ if(!bytes.length||bytes.length>2097152)return send({},400)
+ const id=hash(bytes).toString('hex')
+ db.prepare('INSERT OR IGNORE INTO showcase VALUES(?,?)').run(id,bytes)
+ return send({id})
+}
 if(path==='/api/media'){
- if(!Array.isArray(b)||b.length>12||b.some(v=>!v||!Number.isInteger(v.page)||v.page< -1||v.page>4||typeof v.alt!=='string'||!v.alt.trim()||v.alt.length>140||typeof v.src!=='string'||v.src.length>1800000||!/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(v.src)))return send({},400)
- db.prepare('INSERT OR REPLACE INTO content VALUES(2,?)').run(JSON.stringify(b.map(({src,page,alt})=>({src,page,alt}))))
- return send({ok:true})
+ const photos=validate(b,true)
+ const previous=gallery()
+ db.prepare('INSERT OR REPLACE INTO content VALUES(2,?)').run(JSON.stringify(photos))
+ for(const id of previous.flatMap(x=>x.parts||[]))if(!photos.some(x=>x.parts.includes(id)))db.prepare('DELETE FROM showcase WHERE id=?').run(id)
+ return send(photos)
 }
 if(path==='/api/lead'){
  if(!Number.isSafeInteger(b.id)||!db.prepare('SELECT id FROM inbox WHERE id=?').get(b.id))return send({},404)

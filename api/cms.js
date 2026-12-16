@@ -3,7 +3,8 @@ const {createHash,timingSafeEqual}=require('node:crypto')
 const seed=require('../catalogue.json')
 const hash=s=>createHash('sha256').update(s).digest()
 const options={access:'private',useCache:false}
-const prefix='/api/cms?op=image&id='
+const {validate,visible,assets,prefix,key:validKey}=require('../projects.cjs')
+const partPath=id=>'models/'+id+'.bin'
 const imagePath=id=>'photos/'+id+'.webp'
 async function read(name,fallback){
  const entry=await get('cms/'+name+'.json',options)
@@ -22,8 +23,18 @@ module.exports=async function handler(req,res){
  try{
   if(req.method==='GET'){
    if(op==='site')return res.json({...seed,...await read('site',{})})
-   if(op==='media')return res.json(await read('media',[]))
-   if(op!=='image'||!/^\w{64}$/.test(id)||!(await read('media',[])).some(x=>x.src===prefix+id))return fail(404)
+   if(!['media','image','part'].includes(op))return fail(404)
+   const list=visible(await read('media',[]))
+   if(op==='media')return res.json(list)
+   if(!validKey(id))return fail(404)
+   if(op==='part'){
+    if(!list.some(x=>x.parts?.includes(id)))return fail(404)
+    const chunk=await get(partPath(id),options)
+    if(!chunk)return fail(404)
+    res.setHeader('Content-Type','application/octet-stream')
+    return res.end(Buffer.from(await new Response(chunk.stream).arrayBuffer()))
+   }
+   if(op!=='image'||!/^\w{64}$/.test(id)||!list.some(x=>x.src===prefix+id||x.angles?.includes(prefix+id)))return fail(404)
    const image=await get(imagePath(id),{access:'private'})
    if(!image)return fail(404)
    res.setHeader('Content-Type','image/webp')
@@ -43,6 +54,21 @@ module.exports=async function handler(req,res){
    await write('site',site)
    return res.json(site)
   }
+  if(op==='manage')return res.json(await read('media',[]))
+  if(op==='thumbnail'){
+   if(!validKey(b.id))return fail(400)
+   const image=await get(imagePath(b.id),options)
+   if(!image)return fail(404)
+   return res.json({src:'data:image/webp;base64,'+Buffer.from(await new Response(image.stream).arrayBuffer()).toString('base64')})
+  }
+  if(op==='chunk'){
+   if(typeof b?.part!=='string'||b.part.length>2800000)return fail(400)
+   const data=Buffer.from(b.part.split(',')[1]||'','base64')
+   if(!data.length||data.length>2097152)return fail(400)
+   const id=hash(data).toString('hex')
+   await put(partPath(id),data,{access:'private',allowOverwrite:true,contentType:'application/octet-stream'})
+   return res.json({id})
+  }
   if(op==='upload'){
    if(typeof b?.src!=='string'||b.src.length>1800000||!b.src.startsWith('data:image/webp;base64,'))return fail(400)
    const data=Buffer.from(b.src.split(',')[1],'base64')
@@ -52,12 +78,12 @@ module.exports=async function handler(req,res){
    return res.json({src:prefix+key})
   }
   if(op==='media'){
-   if(!Array.isArray(b)||b.length>12||b.some(x=>typeof x?.src!=='string'||!x.src.startsWith(prefix)||!/^[a-f0-9]{64}$/.test(x.src.slice(prefix.length))||typeof x.alt!=='string'||!x.alt.trim()||x.alt.length>140||!Number.isInteger(x.page)||x.page< -1||x.page>4))return fail(400)
-   const photos=b.map(({src,alt,page})=>({src,alt,page}))
+   let photos
+   try{photos=validate(b)}catch{return fail(400)}
    const old=await read('media',[])
    await write('media',photos)
-   const removed=old.filter(x=>!photos.some(y=>y.src===x.src))
-   if(removed.length)await del(removed.map(x=>imagePath(x.src.slice(prefix.length)))).catch(()=>{})
+   const keep=assets(photos),removed=[...assets(old)].filter(id=>!keep.has(id))
+   if(removed.length)await del(removed.map(id=>old.some(x=>x.parts?.includes(id))?partPath(id):imagePath(id))).catch(()=>{})
    return res.json(photos)
   }
   return fail(404)

@@ -1,3 +1,4 @@
+import {transfer} from './transfer'
 import {Gallery,localMedia} from './Media'
 import Service,{current} from './Services'
 import Dashboard from './Dashboard'
@@ -21,20 +22,17 @@ async function remote(path,data,key){
 async function api(path,data,key){
  if(shared){
   if(path==='site')return remote(path).catch(()=>seed)
+  if(path==='manage'||path==='thumbnail')return remote(path,data,key)
   if(path==='media'){
    if(!data)return remote(path)
-   const photos=[]
-   for(const photo of data){
-    const src=photo.src.startsWith('data:')?(await remote('upload',{src:photo.src},key)).src:photo.src
-    photos.push({...photo,src})
-   }
-   return remote(path,photos,key)
+   return remote(path,await transfer(data,(op,v)=>remote(op,v,key)),key)
   }
   if(path==='admin'||path==='save'){
    const site=await remote(path,data,key)
    return {site,messages:JSON.parse(localStorage.getItem('af-demo')||'{}').messages||[]}
   }
  }
+if(path==='manage')return localMedia()
 if(path==='media')return localMedia(data)
 const saved=JSON.parse(localStorage.getItem('af-demo')||'null')||{site:seed,messages:[]}
 saved.site={...seed,...saved.site}
@@ -74,10 +72,10 @@ effect(()=>{if(!d)return
  const anchor=document.getElementById(location.hash.slice(1));if(anchor)requestAnimationFrame(()=>anchor.scrollIntoView({behavior:'instant'}))
  },[d])
 if(!d)return d===false?'Unable to load website. Please reload.':logo
-return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Infrastructure</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
-<main>{current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>ADDITIVE MANUFACTURING</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Explore services ↓</a></article><Model/></div>
+return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Infrastructure</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
+<main>{/^\/gallery\/?$/.test(location.pathname)?null:current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>ADDITIVE MANUFACTURING</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Explore services ↓</a></article><Model/></div>
 <Facility d={d}/><section id="services"><small>01 / SERVICES</small><h2>What we do</h2><Guide d={d}/></section>
 <Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>Industries we serve</h2><Guide d={d} industry/></section>
 <section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From CAD to delivery</h3><p>{d.workflow}</p></section>
-</>}<Gallery api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
+</>}<Gallery site={d} api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)

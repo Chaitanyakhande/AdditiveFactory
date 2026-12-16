@@ -61,8 +61,8 @@ function assemble(world,id,shape){
  let check=box(0,.35,.42,1.35,.025,.025,0x57ffc8)
  return(t,a,b)=>{m.position.y=.44*(1-Math.min(1,t*1.6));jaws.forEach((p,j)=>p.position.x=(j?1:-1)*(1.64-.36*a));check.visible=b>0}
 }
-export function Viewer({id,value,shape,fallback}){
- const ref=useRef(),update=useRef(),reset=useRef(),[failed,fail]=useState(false)
+export function Viewer({id,value,shape,fallback,wire=false,scan=false}){
+ const ref=useRef(),update=useRef(),reset=useRef(),switchMode=useRef(),[failed,fail]=useState(false)
  useEffect(()=>{
  const canvas=ref.current;if(!canvas)return
  let r
@@ -77,6 +77,10 @@ export function Viewer({id,value,shape,fallback}){
  const world=new T.Group();scene.add(world,new T.HemisphereLight(0xffffff,0x779abb,1.85))
  for(const p of [[4,7,4,2.4],[-4,3,-4,3],[-3,1,4,.8]]){let light=new T.DirectionalLight(0xffffff,p[3]);light.position.set(...p);scene.add(light)}
  let animate=assemble(world,id,shape)
+ switchMode.current=mode=>{
+  if(id===6)world.traverse(m=>{if(m.isMesh)m.material.wireframe=mode})
+  render()
+ }
  let frame=0
  function render(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;r.render(scene,cam)})}
  update.current=t=>{animate(t,T.MathUtils.clamp((t-.8)/.98,0,1),T.MathUtils.clamp((t-1.85)/.76,0,1));render()}
@@ -84,8 +88,22 @@ export function Viewer({id,value,shape,fallback}){
  orbit.addEventListener('change',render)
  const observer=new ResizeObserver(()=>{let w=canvas.clientWidth,h=canvas.clientHeight;if(!h||!w)return;cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h,false);render()});observer.observe(canvas)
  update.current(value)
- return()=>{cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null}
- },[id,shape])
+ let sweep=0
+ if(scan&&r.isWebGLRenderer&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const start=performance.now()
+  const plane=new T.Plane(new T.Vector3(0,1,0),-1.5)
+  world.traverse(m=>{if(m.isMesh)m.material.clippingPlanes=[plane]})
+  function reveal(now){
+   const t=Math.min(1,(now-start)/1500)
+   plane.constant=3*t-1.5
+   render()
+   if(t<1)sweep=requestAnimationFrame(reveal)
+  }
+  sweep=requestAnimationFrame(reveal)
+ }
+ return()=>{cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null}
+ },[id,shape,scan])
+ useEffect(()=>switchMode.current?.(wire),[wire,id,shape])
  useEffect(()=>update.current?.(value),[value])
  if(failed)return fallback||<p>Enable WebGL for the 3D preview.</p>
  return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to rotate · Zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>

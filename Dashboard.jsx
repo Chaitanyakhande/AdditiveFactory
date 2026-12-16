@@ -2,7 +2,7 @@ import {Images} from './Media'
 import React,{useState as state,useEffect,useRef} from 'react'
 import './dashboard.css'
 const stages=['New','Reviewing','Quoted','Won','Closed']
-const labels=['Overview','Enquiries','Quotations','Site content','Images']
+const labels=['Overview','Enquiries','Quotations','Site content','Products']
 const icons=['M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z','M3 5H21V19H3ZM3 6L12 13L21 6','M5 3H15L19 7V21H5ZM9 11H15M9 15H14','M4 4H20V20H4ZM4 9H20M10 9V20','M3 4H21V20H3ZM3 17L10 9L15 15L18 12L21 16']
 const sections={Homepage:/^(headline|intro)/,Infrastructure:/^(facility|equipment|spec)/,...Object.fromEntries(['3D printing','Casting','Reverse engineering','Scale models','Jigs & fixtures'].map((name,i)=>[name,new RegExp('^(service|detail|fit|brief|question|answer|focus|experiment|option[A-C]|phase[A-D])'+(i+1)+'(_|$)')])),Industries:/^industries/,About:/^(about|workflow)/,Contact:/^(timing|phone|email|location)/}
 const money=x=>Number(x).toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2})
@@ -64,7 +64,7 @@ export default function Dashboard({api,demo=false,shared=false}){
  return <div className="desk"><div className="rail">{logo}<div className="railnav">{labels.map((l,i)=><button key={l} aria-pressed={page===i} onClick={()=>go(i)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d={icons[i]}/></svg>{l}</button>)}</div><a href="/" target="_blank" rel="noreferrer">View website →</a>{!demo&&<button onClick={()=>location.reload()}>Sign out</button>}</div>
  <div className="work"><div className="bar"><div><small>{demo?'BROWSER DEMO · LOCAL ONLY':'ADDITIVE FACTORY / ADMIN'}</small><h1>{labels[page]}</h1></div><div className="filters">{page<3&&<button onClick={()=>load()}>↻ Refresh</button>}{page<3&&<button className="primary" disabled={!rows.length} onClick={()=>csv(rows)}>Export CSV ↓</button>}</div></div>
  {error&&<p role="alert">{error}</p>}
- {shared&&page<3&&<p>Enquiries and quotes are local demos. Site content and images publish to all visitors.</p>}
+ {shared&&page<3&&<p>Enquiries and quotes are local demos. Site content and published projects are visible to all visitors.</p>}
  {(demo||shared)&&page<3&&<div className="bar demoInfo"><span>Test data stays in this browser. Sample leads use fictional addresses.</span><button onClick={()=>{if(!all.some(m=>m.sample))load("samples");else if(confirm("Remove the sample leads and their edits? Your own enquiries will stay."))load("clearSamples")}}>{all.some(m=>m.sample)?'Remove samples':'Load sample leads'}</button></div>}
  {page===0&&<><div className="stats">{[['Enquiries',all.length,1],['New leads',counts[0],1,'New'],['Quotes',quotes.length,2],['Won value',money(all.filter(m=>status(m)==='Won').reduce((sum,m)=>sum+Number(m.amount||0),0)),1,'Won']].map(([title,value,p,f])=><button key={title} onClick={()=>go(p,f)}>{title}<strong>{value}</strong></button>)}</div>
  <div className="twins"><div className="panel"><h2>Lead pipeline</h2>{stages.map((s,i)=><button className="meter" key={s} onClick={()=>go(1,s)}><span>{s}</span><i><b style={{width:100*counts[i]/Math.max(1,all.length)+'%'}}/></i>{counts[i]}</button>)}</div>
