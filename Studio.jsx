@@ -21,14 +21,15 @@ function bracket(){
 }
 export function decodePreview(buffer){
  const [count,solid,wire]=new Uint32Array(buffer,0,3)
- if(!count||count>65535||!solid||!wire||12+count*6+(solid+wire)*2!==buffer.byteLength)throw Error('Invalid preview')
+ const bytes=count>65535?4:2
+ if(!count||count>250000||!solid||!wire||12+count*6+(solid+wire)*bytes!==buffer.byteLength)throw Error('Invalid preview')
  const points=new Int16Array(buffer,12,count*3)
  const position=new T.BufferAttribute(Float32Array.from(points,v=>v/20000),3)
  const obj=new T.Group()
  for(const mode of [false,true]){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',position)
-  geometry.setIndex(new T.BufferAttribute(new Uint16Array(buffer,12+count*6+(mode?solid*2:0),mode?wire:solid),1))
+  geometry.setIndex(new T.BufferAttribute(bytes===4?new Uint32Array(buffer.slice(12+count*6+(mode?solid*4:0),12+count*6+(mode?solid+wire:solid)*4)):new Uint16Array(buffer,12+count*6+(mode?solid*2:0),mode?wire:solid),1))
   geometry.computeVertexNormals()
   const mesh=new T.Mesh(geometry)
   mesh.userData.lineView=mode
@@ -37,14 +38,39 @@ export function decodePreview(buffer){
  }
  return {obj}
 }
-function assemble(world,id,shape){
+function wireSurface(mesh){
+ const g=mesh.geometry.toNonIndexed()
+ const weights=new Uint8Array(g.attributes.position.count*3)
+ for(let i=0;i<g.attributes.position.count;i++)weights[3*i+i%3]=1
+ g.setAttribute('corner',new T.BufferAttribute(weights,3))
+ mesh.geometry=g
+ mesh.material=new T.MeshBasicMaterial({side:T.DoubleSide})
+ mesh.material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec3 corner; varying vec3 edge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n edge=corner;')
+  shader.fragmentShader='varying vec3 edge;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 fw=max(fwidth(edge),vec3(.000001));
+   vec3 screenDist=edge/fw;
+   float nearest=min(screenDist.x,min(screenDist.y,screenDist.z));
+   float density=max(fw.x,max(fw.y,fw.z));
+   float line=(1.0-smoothstep(.0,.95,nearest))*(1.0-.75*smoothstep(.14,.65,density));
+   outgoingLight=mix(vec3(.003,.026,.052),vec3(.13,.73,1.),line);
+   #include <opaque_fragment>
+  `)
+ }
+}
+function assemble(world,id,shape,webgl){
  function add(g,c,x=0,y=0,z=0){
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:c===steel?.48:.07,roughness:.42,side:T.DoubleSide}))
  world.add(m);m.position.set(x,y,z);return m}
  const box=(x,y,z,w,h,d,c=steel)=>add(new RoundedBoxGeometry(w,h,d,2,.035),c,x,y,z)
  const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,42),c,x,y,z)
  if(id===6){
- let group=shape.clone(true);group.traverse(m=>{if(m.isMesh){m.material=new T.MeshStandardMaterial({color:0x68ccef,side:T.DoubleSide})}})
+ let group=shape.clone(true)
+ group.traverse(m=>{
+  if(!m.isMesh)return
+  if(m.userData.lineView&&webgl)wireSurface(m)
+  else m.material=new T.MeshStandardMaterial({color:0x499bbd,roughness:.4,metalness:.22,side:T.DoubleSide})
+ })
  world.add(group);return ()=>{}}
  if(id===5){
  let g=new T.Shape();g.absarc(0,0,1.3,0,Math.PI*2)
@@ -94,11 +120,16 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false}){
  const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
  const world=new T.Group();scene.add(world,new T.HemisphereLight(0xffffff,0x779abb,1.85))
  for(const p of [[4,7,4,2.4],[-4,3,-4,3],[-3,1,4,.8]]){let light=new T.DirectionalLight(0xffffff,p[3]);light.position.set(...p);scene.add(light)}
- let animate=assemble(world,id,shape)
+ if(id===6&&scan){
+  scene.children.filter(x=>x.isLight).forEach((l,i)=>l.intensity=[1.05,2.1,3.6,.45,2.7][i])
+  const rim=new T.DirectionalLight(0xb6edff,3)
+  rim.position.set(-2,3,-5);scene.add(rim)
+ }
+ let animate=assemble(world,id,shape,r.isWebGLRenderer)
  switchMode.current=mode=>{
   if(id===6)world.traverse(m=>{if(m.isMesh){
    if(m.userData.lineView!==undefined)m.visible=m.userData.lineView===mode
-   m.material.wireframe=mode
+   m.material.wireframe=mode&&!(m.userData.lineView&&r.isWebGLRenderer)
   }})
   render()
  }
