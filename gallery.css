@@ -80,3 +80,6 @@ html:has(.workDetail[open]){overflow:hidden}
  .viewport>div span{font-size:11px}
  .projectStage .angles{gap:8px}
 }
+.viewModes{display:flex;max-width:100%;margin-top:12px;border:1px solid #416179;border-radius:26px;padding:3px;background:#091e2f}
+.viewModes button{border-radius:22px;color:#c6e8fc;padding:0 clamp(12px,3vw,22px);min-height:44px;font-size:13px}
+.viewModes button[aria-pressed=true]{background:#63ddff;color:#0c2338;font-weight:700}

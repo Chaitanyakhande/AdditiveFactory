@@ -123,7 +123,7 @@ export function Images({api,auth,site,demo}){
 }
 const previews=new Map()
 function ModelView({project}){
- const [model,set]=useState(),[wire,toggle]=useState(false),[progress,update]=useState('Preparing 3D preview…')
+ const [webgl,renderer]=useState(false),[model,set]=useState(),[wire,toggle]=useState(false),[progress,update]=useState('Preparing 3D preview…')
  useEffect(()=>{
   const controller=new AbortController(),signal=controller.signal
   async function load(){
@@ -160,7 +160,9 @@ function ModelView({project}){
   return()=>controller.abort()
  },[project])
  if(!model)return <p role="status">{model===false?'Preview unavailable. Select a photo below.':progress}</p>
- return <div className="scanModel"><Viewer id={6} value={0} shape={model.obj} wire={wire} scan/><button aria-pressed={wire} onClick={()=>toggle(!wire)}>{wire?'Show solid':'Show wireframe'}</button></div>
+ const modes=webgl&&model.obj.children.some(m=>m.userData.lineView)?[[false,'Solid'],['grid','Grid'],[true,'Mesh']]:[[false,'Solid'],[true,'Mesh']]
+ return <div className="scanModel"><Viewer id={6} value={0} shape={model.obj} wire={wire} onRenderer={renderer} scan/>
+ <div className="viewModes" role="group" aria-label="Model display">{modes.map(([mode,label])=><button key={label} aria-pressed={wire===mode} onClick={()=>toggle(mode)}>{label}</button>)}</div></div>
 }
 function Details({p,site,close}){
  const ref=useRef(),start=useRef(),[index,show]=useState(0)

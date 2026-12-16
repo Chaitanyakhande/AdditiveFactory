@@ -38,6 +38,34 @@ export function decodePreview(buffer){
  }
  return {obj}
 }
+// Draw equally spaced section lines in model coordinates. Occlusion and
+// silhouettes come from the same indexed surface used for solid shading.
+function gridSurface(){
+ const material=new T.MeshBasicMaterial({side:T.DoubleSide})
+ material.onBeforeCompile=shader=>{
+  const vars='varying vec3 localN; varying vec3 gridPoint; varying vec3 gridNormal;\n'
+  shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   gridPoint=position; localN=normal;
+   gridNormal=normalMatrix*normal;
+  `)
+  shader.fragmentShader=vars+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 n=normalize(gridNormal);
+   float rim=pow(1.-abs(n.z),2.);
+   float shade=.25+.75*abs(dot(n,normalize(vec3(-.4,.65,.7))));
+   vec3 uv=gridPoint*7.0;
+   vec3 rate=max(fwidth(uv),vec3(.00001));
+   vec3 dist=abs(fract(uv+.5)-.5)/rate;
+   vec3 lines=(1.-smoothstep(vec3(.05),vec3(1.),dist))*(1.-smoothstep(vec3(.19),vec3(.5),rate));
+   lines*=1.-smoothstep(vec3(.52),vec3(.85),abs(normalize(localN)));
+   float line=max(max(lines.x,lines.y),lines.z);
+   vec3 base=vec3(.004,.028,.058)+vec3(.003,.09,.16)*shade*shade;
+   outgoingLight=base+vec3(.1,.63,.82)*(line*(.21+.49*shade)+.5*rim);
+   #include <opaque_fragment>
+  `)
+ }
+ return material
+}
 function wireSurface(mesh){
  const g=mesh.geometry.toNonIndexed()
  const weights=new Uint8Array(g.attributes.position.count*3)
@@ -53,7 +81,7 @@ function wireSurface(mesh){
    float nearest=min(screenDist.x,min(screenDist.y,screenDist.z));
    float density=max(fw.x,max(fw.y,fw.z));
    float line=(1.0-smoothstep(.0,.95,nearest))*(1.0-.75*smoothstep(.14,.65,density));
-   outgoingLight=mix(vec3(.003,.026,.052),vec3(.13,.73,1.),line);
+   outgoingLight=mix(vec3(.006,.057,.095),vec3(.13,.73,1.),line*.76);
    #include <opaque_fragment>
   `)
  }
@@ -71,6 +99,13 @@ function assemble(world,id,shape,webgl){
   if(m.userData.lineView&&webgl)wireSurface(m)
   else m.material=new T.MeshStandardMaterial({color:0x499bbd,roughness:.4,metalness:.22,side:T.DoubleSide})
  })
+ if(webgl&&shape.children.some(m=>m.userData.lineView)){
+  const solid=group.children.find(m=>m.userData.lineView===false)
+  const grid=new T.Mesh(solid.geometry,gridSurface())
+  grid.userData.lineView='grid'
+  grid.visible=false
+  group.add(grid)
+ }
  world.add(group);return ()=>{}}
  if(id===5){
  let g=new T.Shape();g.absarc(0,0,1.3,0,Math.PI*2)
@@ -105,7 +140,7 @@ function assemble(world,id,shape,webgl){
  let check=box(0,.35,.42,1.35,.025,.025,0x57ffc8)
  return(t,a,b)=>{m.position.y=.44*(1-Math.min(1,t*1.6));jaws.forEach((p,j)=>p.position.x=(j?1:-1)*(1.64-.36*a));check.visible=b>0}
 }
-export function Viewer({id,value,shape,fallback,wire=false,scan=false}){
+export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer}){
  const ref=useRef(),update=useRef(),reset=useRef(),switchMode=useRef(),[failed,fail]=useState(false)
  useEffect(()=>{
  const canvas=ref.current;if(!canvas)return
@@ -114,6 +149,7 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false}){
  const context=canvas.getContext('webgl2',{antialias:true,alpha:true})
  r=context?new T.WebGLRenderer({canvas,context,antialias:true,alpha:true}):software(canvas)
  }catch{fail(true);return}
+ onRenderer?.(!!r.isWebGLRenderer)
  r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.6))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
  cam.position.set(3.5,id===5?4.8:2.75,id===5?4.2:6.2);cam.lookAt(0,0,0)
@@ -128,8 +164,9 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false}){
  let animate=assemble(world,id,shape,r.isWebGLRenderer)
  switchMode.current=mode=>{
   if(id===6)world.traverse(m=>{if(m.isMesh){
-   if(m.userData.lineView!==undefined)m.visible=m.userData.lineView===mode
-   m.material.wireframe=mode&&!(m.userData.lineView&&r.isWebGLRenderer)
+   const view=mode==='grid'&&!r.isWebGLRenderer?true:mode
+   if(m.userData.lineView!==undefined)m.visible=m.userData.lineView===view
+   m.material.wireframe=view===true&&!(m.userData.lineView&&r.isWebGLRenderer)
   }})
   render()
  }
