@@ -21,12 +21,13 @@ if(!mime||!/^[-\w]+\.\w+$/.test(name)||!fs.existsSync('public/'+name))return sen
 return send(fs.readFileSync('public/'+name),200,mime)}
 const read=()=>({...seed,...JSON.parse(db.prepare('SELECT data FROM content WHERE id=1').get()?.data||JSON.stringify(seed))})
 if(path==='/api/site'&&!post)return send(read())
+if(path==='/api/media'&&!post)return send(db.prepare('SELECT data FROM content WHERE id=2').get()?.data||'[]')
 let ip=q.socket.remoteAddress
 hits.set(ip,(hits.get(ip)||0)+1)
 if(hits.get(ip)>30)return send({},429)
 if(!post||q.headers['content-type']!=='application/json')return send({},400)
 let chunks=[],n=0
-for await(const c of q){if((n+=c.length)>(path==='/api/contact'?11300000:240000))return send({},413);chunks.push(c)}
+for await(const c of q){if((n+=c.length)>(path==='/api/contact'?70000000:path==='/api/media'?12000000:240000))return send({},413);chunks.push(c)}
 const b=JSON.parse(Buffer.concat(chunks))
 if(path==='/api/contact'){
 if(typeof b.email!=='string'||b.email.length>254||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.message!=='string'||!b.message.trim()||b.message.length>3000)return send({},400)
@@ -34,7 +35,7 @@ let file
 if(b.payload!==undefined){
  if(typeof b.filename!=='string'||b.filename.length>255||!/^.+\.(obj|stl)$/i.test(b.filename)||typeof b.payload!=='string')return send({},400)
  file=Buffer.from(b.payload,'base64')
- if(!file.length||file.length>8388608)return send({},413)
+ if(!file.length||file.length>52428800||(file.length>8388608&&(!/\.stl$/i.test(b.filename)||file.readUInt32LE(80)*50+84!==file.length)))return send({},413)
 }
 if(typeof b.service!=='string'||b.service.length>1500)return send({},400)
 db.exec('BEGIN')
@@ -44,6 +45,11 @@ db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
 return send({ok:true})}
 const hash=x=>crypto.createHash('sha256').update(x).digest()
 if(!crypto.timingSafeEqual(hash(q.headers.authorization||''),hash('Bearer '+password)))return send({},403)
+if(path==='/api/media'){
+ if(!Array.isArray(b)||b.length>12||b.some(v=>!v||!Number.isInteger(v.page)||v.page< -1||v.page>4||typeof v.alt!=='string'||!v.alt.trim()||v.alt.length>140||typeof v.src!=='string'||v.src.length>1800000||!/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(v.src)))return send({},400)
+ db.prepare('INSERT OR REPLACE INTO content VALUES(2,?)').run(JSON.stringify(b.map(({src,page,alt})=>({src,page,alt}))))
+ return send({ok:true})
+}
 if(path==='/api/lead'){
  if(!Number.isSafeInteger(b.id)||!db.prepare('SELECT id FROM inbox WHERE id=?').get(b.id))return send({},404)
  if(!['New','Reviewing','Quoted','Won','Closed'].includes(b.stage)||![b.notes,b.terms,b.due].every(s=>typeof s==='string'&&s.length<=1800))return send({},400)

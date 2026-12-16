@@ -1,3 +1,4 @@
+import {Gallery,localMedia} from './Media'
 import Service,{current} from './Services'
 import Dashboard from './Dashboard'
 import {Materials,QuoteFields,quoteData} from './Studio'
@@ -38,5 +39,5 @@ return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false
 <Facility d={d}/><section id="services"><small>01 / SERVICES</small><h2>What we do</h2><Guide d={d}/></section>
 <Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>Industries we serve</h2><Guide d={d} industry/></section>
 <section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From CAD to delivery</h3><p>{d.workflow}</p></section>
-</>}<section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
+</>}<Gallery api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} />:<Site/>)

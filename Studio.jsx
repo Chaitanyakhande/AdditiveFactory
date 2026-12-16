@@ -26,7 +26,7 @@ function assemble(world,id,shape){
  const box=(x,y,z,w,h,d,c=steel)=>add(new RoundedBoxGeometry(w,h,d,2,.035),c,x,y,z)
  const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,42),c,x,y,z)
  if(id===6){
- let group=shape.clone(true);group.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=new T.MeshStandardMaterial({color:0x68ccef,side:T.DoubleSide})}})
+ let group=shape.clone(true);group.traverse(m=>{if(m.isMesh){m.material=new T.MeshStandardMaterial({color:0x68ccef,side:T.DoubleSide})}})
  world.add(group);return ()=>{}}
  if(id===5){
  let g=new T.Shape();g.absarc(0,0,1.3,0,Math.PI*2)
@@ -109,9 +109,10 @@ export function parseModel(buffer,name){
  let count=0
  obj.traverse(m=>{if(m.isMesh){const pos=m.geometry.attributes.position;if(!pos||!pos.array.every(Number.isFinite))throw Error();count+=pos.count}})
  const box=new T.Box3().setFromObject(obj),size=box.getSize(new T.Vector3()),max=Math.max(...size.toArray())
- if(count<3||count>900000||!Number.isFinite(max)||max<=0)throw Error()
+ if(count>3150000)throw new RangeError("This mesh exceeds 1,050,000 triangles. Export a lower resolution copy.")
+ if(count<3||!Number.isFinite(max)||max<=0)throw Error()
  obj.scale.setScalar(2.8/max);obj.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-2.8/max)
- return {obj,dimensions:size.toArray().map(n=>Number(n.toFixed(3))).join(' × ')}
+ return {obj,triangles:count/3,dimensions:size.toArray().map(n=>Number(n.toFixed(3))).join(' × ')}
 }
 export function QuoteFields({material,select,model,setModel,demo}){
 const input=useRef(),seq=useRef(0)
@@ -120,14 +121,17 @@ async function load(e){
  if(!file)return setModel(null)
  setModel({loading:true})
  try{
- if(file.size>8*1024*1024)throw Error()
+ const binary=/\.stl$/i.test(file.name)&&file.size>=84&&(new DataView(await file.slice(0,84).arrayBuffer()).getUint32(80,true)*50+84===file.size)
+ const limit=binary?50:8
+ if(file.size>limit*1048576)throw new RangeError('File size is '+(file.size/1048576).toFixed(1)+' MB. Export a binary STL up to 50 MB or an ASCII STL or OBJ up to 8 MB.')
+ if(!/\.(obj|stl)$/i.test(file.name))throw new RangeError('Export your model as STL or OBJ first.')
  let result=parseModel(await file.arrayBuffer(),file.name)
  if(token===seq.current)setModel({...result,file})
- }catch{if(token===seq.current)setModel({error:true})}}
+ }catch(err){if(token===seq.current)setModel({error:true,reason:err instanceof RangeError?err.message:"No readable mesh found. Re-export the model as a binary STL or OBJ with faces."})}}
 return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>Quantity<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>
 <label>Model file (optional)<input type="file" ref={input} accept=".stl,.obj" onChange={load}/></label>
-<p className="fine">STL or OBJ · up to 8 MB. {demo?'Local preview only. Only the file name and dimensions go into your demo enquiry.':'Your file is sent with the enquiry when you submit.'}</p>
-{model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">Cannot read this mesh. Choose a valid STL or OBJ under 8 MB and 300,000 triangles, or remove it.</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>Bounds · {model.dimensions}</p><label>File units<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
+<p className="fine">Binary STL up to 50 MB · ASCII STL or OBJ up to 8 MB · 1,050,000 triangles maximum. {demo?'Local preview only. Only the file name and dimensions go into your demo enquiry.':'Your file is sent with the enquiry when you submit.'}</p>
+{model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">{model.reason}</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>{model.triangles.toLocaleString("en-US")} triangles · Bounds · {model.dimensions}</p><label>File units<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
 export async function quoteData(form,model,demo){
  const data=Object.fromEntries(new FormData(form))
  data.service=[data.service,data.material,'Qty '+data.quantity,model?.file&&model.file.name+' · '+model.dimensions+' '+data.units].filter(Boolean).join(' / ')

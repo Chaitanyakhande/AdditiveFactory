@@ -37,3 +37,6 @@ Choose Explore next to any service, or open /services/industrial-3d-printing/ di
 
 ## V10.1 interactive service studies
 Each service has its own #lab section, three selectable application guides and four process milestones. Lab.jsx provides the animations and examples. The service tabs in Site content use title | description for the new two-part fields. The sample geometry and numbers are educational, not facility specifications, production estimates or pricing rules. Check technical copy with the business before a public launch.
+
+Images tab in /admin/ supports 12 captioned photos on the home and service pages. Use Save images to apply edits. Demo images use IndexedDB on this origin. The Node backend uses factory.db. Keep the database private and backed up.
+Binary STL limit 50 MiB, OBJ or text STL 8 MiB, 1,050,000 triangles maximum. Only the Node backend stores files. Configure request size limits for base64 overhead (70 MB) and storage quotas before public use.
