@@ -159,7 +159,7 @@ function Details({p,site,close}){
  }
  return <dialog className="workDetail" ref={ref} aria-label={name(p)} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} onKeyDown={e=>{if(index>=0&&e.key==='ArrowRight')step(1);if(index>=0&&e.key==='ArrowLeft')step(-1)}}>
  <div className="detailGrid"><button className="dismiss" aria-label="Close project" onClick={close}>×</button>
- <div className="stage">
+ <div className="projectStage">
  {index<0?<ModelView project={p}/>:<img key={index} src={photos[index]} alt={index?name(p)+' · view '+(index+1):p.alt} onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>45)step(dx<0?1:-1)}}/>}
  <div className="angles">{photos.map((src,i)=><button key={i} aria-label={'Photo '+(i+1)} aria-pressed={index===i} onClick={()=>show(i)}><img src={src} alt=""/></button>)}{!!p.parts?.length&&<button aria-pressed={index===-1} onClick={()=>show(-1)}>3D view</button>}</div>
  </div>

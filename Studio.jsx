@@ -148,11 +148,12 @@ async function load(e){
  }catch(err){if(token===seq.current)setModel({error:true,reason:err instanceof RangeError?err.message:"No readable mesh found. Re-export the model as a binary STL or OBJ with faces."})}}
 return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>Quantity<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>
 <label>Model file (optional)<input type="file" ref={input} accept=".stl,.obj" onChange={load}/></label>
-<p className="fine">Binary STL up to 50 MB · ASCII STL or OBJ up to 8 MB · 1,050,000 triangles maximum. {demo?'Local preview only. Only the file name and dimensions go into your demo enquiry.':'Your file is sent with the enquiry when you submit.'}</p>
+<p className="fine">Binary STL up to 50 MB · ASCII STL or OBJ up to 8 MB · 1,050,000 triangles maximum. {demo?'Saving the demo keeps a copy in this browser. Use test files only.':'Your file is sent with the enquiry when you submit.'}</p>
 {model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">{model.reason}</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>{model.triangles.toLocaleString("en-US")} triangles · Bounds · {model.dimensions}</p><label>File units<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
 export async function quoteData(form,model,demo){
  const data=Object.fromEntries(new FormData(form))
- data.service=[data.service,data.material,'Qty '+data.quantity,model?.file&&model.file.name+' · '+model.dimensions+' '+data.units].filter(Boolean).join(' / ')
+ if(demo&&model?.file)data.localFile=model.file
+ data.service=[data.service,data.material===data.service?null:data.material,'Qty '+data.quantity,model?.file&&model.file.name+' · '+model.dimensions+' '+data.units].filter(Boolean).join(' / ')
  if(!demo&&model?.file){
  data.filename=model.file.name
  data.payload=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Read error'));reader.readAsDataURL(model.file)})

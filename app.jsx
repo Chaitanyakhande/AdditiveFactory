@@ -1,3 +1,4 @@
+import {demoFile} from './demoFiles'
 import {transfer} from './transfer'
 import {Gallery,localMedia} from './Media'
 import Service,{current} from './Services'
@@ -49,7 +50,19 @@ if(path==='samples'&&!saved.messages.some(m=>m.sample)){
 if(path==='site')return saved.site
 if(path==='resetText')saved.site=seed
 if(path==='save')saved.site=data
-if(path==='contact')saved.messages.unshift({id:Date.now(),created:new Date().toISOString().slice(0,19),email:data.email,message:data.service+' — '+data.message})
+if(path==='contact'){
+ const id=Date.now(),file=data.localFile
+ const entry={id,created:new Date().toISOString().slice(0,19),email:data.email,message:data.service+' — '+data.message}
+ if(file){
+  try{await demoFile(id,file)}catch{throw Error('Could not save the model. Check available browser storage and retry.')}
+  entry.localAttachment=true
+  entry.filename=file.name
+ }
+ saved.messages.unshift(entry)
+ try{localStorage.setItem('af-demo',JSON.stringify(saved))}
+ catch{if(file)await demoFile(id,null);throw Error('Browser storage full. Enquiry was not saved.')}
+ return
+}
 localStorage.setItem('af-demo',JSON.stringify(saved))
 return shared?{...saved,site:await remote("site")}:saved
 }
@@ -62,7 +75,7 @@ function Contact({d,material,select}){
 const [model,setModel]=state(null)
 const [msg,set]=state('')
 return <form onSubmit={async e=>{e.preventDefault();let f=e.target;set('Sending…');try{await api('contact',await quoteData(f,model,true));f.reset();setModel(null);select('Help me choose');set('Demo enquiry saved to this browser only.')}catch(err){set(err.message)}}}>
-<p>Preview only. Test enquiries stay in this browser.</p><label>Service<select name="service" defaultValue={current>=0?d["service"+(current+1)]:"Help me choose"}><option>Help me choose</option>{[1,2,3,4,5].map(i=><option key={i}>{d['service'+i]}</option>)}<option>Post-processing & finishing</option><option>Multiple services</option></select></label><QuoteFields material={material} select={select} model={model} setModel={setModel} demo={true}/><label>Email<input type="email" required name="email" placeholder="you@company.com"/></label><label>Project details<textarea required name="message" maxLength="3000" placeholder="What are you making? Include dimensions, quantity and timing if known."/></label><button className="cta" disabled={model?.error||model?.loading||msg==='Sending…'}>Send enquiry ↗</button><p role="status">{msg}</p></form>}
+<p>Demo only. Enquiries and attachments stay on this device in this browser. Nothing is sent to Additive Factory.</p><label>Service<select name="service" defaultValue={current>=0?d["service"+(current+1)]:"Help me choose"}><option>Help me choose</option>{[1,2,3,4,5].map(i=><option key={i}>{d['service'+i]}</option>)}<option>Post-processing & finishing</option><option>Multiple services</option></select></label><QuoteFields material={material} select={select} model={model} setModel={setModel} demo={true}/><label>Email<input type="email" required name="email" placeholder="you@company.com"/></label><label>Project details<textarea required name="message" maxLength="3000" placeholder="What are you making? Include dimensions, quantity and timing if known."/></label><button className="cta" disabled={model?.error||model?.loading||msg==='Sending…'}>Save demo enquiry</button><p role="status">{msg}</p></form>}
 function Site(){
 const [material,select]=state('Help me choose')
 const [d,set]=state(),[open,toggle]=state(false)

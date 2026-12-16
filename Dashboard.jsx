@@ -1,3 +1,4 @@
+import {demoFile} from './demoFiles'
 import {Images} from './Media'
 import React,{useState as state,useEffect,useRef} from 'react'
 import './dashboard.css'
@@ -21,7 +22,13 @@ function Record({item,close,save,auth,site}){
  useEffect(()=>{dialog.current.showModal()},[])
  function field(k){return {value:draft[k],onChange:e=>edit({...draft,[k]:e.target.value})}}
  async function getFile(){
- try{let r=await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({id:item.id})});if(!r.ok)throw Error();download(await r.blob(),item.filename)}catch{err('Could not download this attachment.')}}
+ try{
+ if(item.localAttachment){
+  const file=await demoFile(item.id)
+  if(!file)return err('The local file is no longer available in this browser.')
+  return download(file,item.filename)
+ }
+ let r=await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({id:item.id})});if(!r.ok)throw Error();download(await r.blob(),item.filename)}catch{err('Could not download this attachment.')}}
  const [title,body]=split(item)
  async function submit(e){
  e.preventDefault()
@@ -32,7 +39,8 @@ function Record({item,close,save,auth,site}){
  return <dialog ref={dialog} onCancel={close}><form onSubmit={submit}>
  <div className="bar"><small>{ref(item)} · {stamp(item)}</small><button type="button" onClick={close} aria-label="Close enquiry">✕</button></div>
  <h2>{item.email}</h2><b>{title}</b><p>{body}</p>
- {item.filename&&<button type="button" onClick={getFile}>↓ {item.filename}</button>}
+ {item.filename&&<button type="button" onClick={getFile}>↓ Download {item.filename}{item.localAttachment?' · This browser only':''}</button>}
+ {!item.filename&&/\.(stl|obj)\s*·/i.test(title)&&<p>Preview only. This earlier enquiry saved the filename and dimensions. Save a new demo enquiry with the file to make it downloadable here.</p>}
  <div className="pair"><label>Status<select {...field('stage')}>{stages.map(x=><option key={x}>{x}</option>)}</select></label><label>Follow-up date<input type="date" {...field('due')}/></label></div>
  <label>Quote total (INR)<input type="number" min=".01" max="999999999" step=".01" placeholder="Enter agreed total" {...field('amount')}/></label>
  <label>Scope, delivery and tax terms · visible on quote<textarea maxLength={1800} {...field('terms')}/></label>

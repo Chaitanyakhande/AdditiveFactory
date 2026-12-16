@@ -25,8 +25,8 @@ html:has(.workDetail[open]){overflow:hidden}
 .workDetail::backdrop{background:#04192bd9;backdrop-filter:blur(6px)}
 .detailGrid{display:grid;grid-template-columns:58% 42%}
 .dismiss{position:absolute;top:14px;right:14px;background:var(--navy);color:white;z-index:2}
-.stage{background:#0c2132;padding:22px;display:grid;align-content:center;gap:18px;color:white;min-width:0}
-.stage>img{object-fit:contain;height:min(54vh,530px);width:100%;touch-action:pan-y}
+.projectStage{background:#0c2132;padding:22px;display:grid;align-content:center;gap:18px;color:white;min-width:0}
+.projectStage>img{object-fit:contain;height:min(54vh,530px);width:100%;touch-action:pan-y}
 .angles{justify-content:center}
 .angles button{border:2px solid #ffffff40;padding:0 10px;height:52px;border-radius:5px;overflow:hidden}
 .angles button:has(img){padding:0}.angles button[aria-pressed=true]{border-color:var(--cyan)}
@@ -39,7 +39,7 @@ html:has(.workDetail[open]){overflow:hidden}
 @keyframes beam{from{top:0}to{top:100%}}
 @keyframes enterProject{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
-.arrived .tile,.workDetail[open],.stage>img{animation:enterProject .46s var(--delay,0s) backwards}
+.arrived .tile,.workDetail[open],.projectStage>img{animation:enterProject .46s var(--delay,0s) backwards}
 .scanModel .viewport:after{position:absolute;content:'';height:2px;background:#8cffff;box-shadow:0 -14px 35px 7px #0acaff88,0 0 10px cyan;left:0;right:0;animation:beam 1.5s linear 1;pointer-events:none;top:-100px}
 }
 .desk .collection{width:100%;max-width:none}
@@ -55,7 +55,7 @@ html:has(.workDetail[open]){overflow:hidden}
 @media(min-width:801px) and (max-width:1250px){header nav{gap:1.2vw}header nav a{font-size:12px}}
 @media(max-width:800px){
 .detailGrid,.productEdit{grid-template-columns:100%}
-.stage{padding:14px}.stage>img{height:38dvh}.specs{padding:26px 20px}
+.projectStage{padding:14px}.projectStage>img{height:38dvh}.specs{padding:26px 20px}
 .mosaic{grid-template-columns:1fr;grid-auto-rows:auto}
 .mosaic .tile:nth-child(n){grid-column:1;aspect-ratio:1.48;width:100%;min-height:220px}
 .mosaic .tile:nth-child(even){aspect-ratio:1.12}
@@ -66,4 +66,17 @@ html:has(.workDetail[open]){overflow:hidden}
 .mosaic:has(>.tile:nth-child(3):last-child){grid-template-rows:clamp(260px,31vw,640px) clamp(258px,29vw,550px)}
 .mosaic:has(>.tile:nth-child(3):last-child) .tile:first-child{grid-column:span 12}
 .mosaic:has(>.tile:nth-child(3):last-child) .tile:last-child{grid-column:span 7}
+}
+.projectStage{grid-template-columns:minmax(0,1fr)}
+.projectStage .scanModel{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;width:100%}
+.projectStage .viewport{width:100%}
+.projectStage .viewport canvas{display:block;height:auto}
+.viewport>div{flex-wrap:wrap}
+.viewport>div span,.viewport>div button{white-space:nowrap}
+@media(max-width:600px){
+ .projectStage .viewport canvas{aspect-ratio:1}
+ .projectStage .scanModel{padding-top:36px}
+ .viewport>div{justify-content:center;gap:9px;padding:10px}
+ .viewport>div span{font-size:11px}
+ .projectStage .angles{gap:8px}
 }
