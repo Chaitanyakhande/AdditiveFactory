@@ -19,6 +19,24 @@ function bracket(){
  const h=new T.Path();h.absarc(0,.35,.26,0,Math.PI*2,true);s.holes.push(h)
  return new T.ExtrudeGeometry(s,{depth:.58,bevelThickness:.04,bevelSize:.04,bevelSegments:4,curveSegments:48}).translate(0,0,-.29)
 }
+export function decodePreview(buffer){
+ const [count,solid,wire]=new Uint32Array(buffer,0,3)
+ if(!count||count>65535||!solid||!wire||12+count*6+(solid+wire)*2!==buffer.byteLength)throw Error('Invalid preview')
+ const points=new Int16Array(buffer,12,count*3)
+ const position=new T.BufferAttribute(Float32Array.from(points,v=>v/20000),3)
+ const obj=new T.Group()
+ for(const mode of [false,true]){
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',position)
+  geometry.setIndex(new T.BufferAttribute(new Uint16Array(buffer,12+count*6+(mode?solid*2:0),mode?wire:solid),1))
+  geometry.computeVertexNormals()
+  const mesh=new T.Mesh(geometry)
+  mesh.userData.lineView=mode
+  mesh.visible=!mode
+  obj.add(mesh)
+ }
+ return {obj}
+}
 function assemble(world,id,shape){
  function add(g,c,x=0,y=0,z=0){
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:c===steel?.48:.07,roughness:.42,side:T.DoubleSide}))
@@ -78,7 +96,10 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false}){
  for(const p of [[4,7,4,2.4],[-4,3,-4,3],[-3,1,4,.8]]){let light=new T.DirectionalLight(0xffffff,p[3]);light.position.set(...p);scene.add(light)}
  let animate=assemble(world,id,shape)
  switchMode.current=mode=>{
-  if(id===6)world.traverse(m=>{if(m.isMesh)m.material.wireframe=mode})
+  if(id===6)world.traverse(m=>{if(m.isMesh){
+   if(m.userData.lineView!==undefined)m.visible=m.userData.lineView===mode
+   m.material.wireframe=mode
+  }})
   render()
  }
  let frame=0

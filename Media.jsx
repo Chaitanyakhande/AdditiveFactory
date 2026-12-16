@@ -27,7 +27,7 @@ async function resize(file){
  return src
 }
 import {useRef} from 'react'
-import {parseModel,Viewer} from './Studio'
+import {decodePreview,parseModel,Viewer} from './Studio'
 import './gallery.css'
 const focal=p=>({objectPosition:(p.x??50)+'% '+(p.y??50)+'%'})
 const category=(p,site)=>p.page>=0?site['service'+(p.page+1)]:''
@@ -121,24 +121,45 @@ export function Images({api,auth,site,demo}){
  <button className="primary">Save projects</button></fieldset>}
  <p role="status">{busy?'Processing…':msg}</p></form>
 }
+const previews=new Map()
 function ModelView({project}){
- const [model,set]=useState(),[wire,toggle]=useState(false),[progress,update]=useState(0)
+ const [model,set]=useState(),[wire,toggle]=useState(false),[progress,update]=useState('Preparing 3D preview…')
  useEffect(()=>{
-  const controller=new AbortController()
+  const controller=new AbortController(),signal=controller.signal
   async function load(){
-   const chunks=[]
-   for(const id of project.parts){
-    const r=await fetch(id.startsWith('data:')?id:'/api/cms?op=part&id='+id,{signal:controller.signal})
-    if(!r.ok)throw Error()
-    chunks.push(await r.arrayBuffer());update(Math.round(chunks.length*100/project.parts.length))
+   const key=project.previewId
+   if(key){
+    if(previews.has(key))return set(previews.get(key))
+    try{
+     const response=await fetch('/api/cms?op=preview&id='+key,{signal})
+     if(response.ok){
+      const result=decodePreview(await response.arrayBuffer())
+      if(signal.aborted)return
+      if(previews.size>=3)previews.delete(previews.keys().next().value)
+      previews.set(key,result)
+      return set(result)
+     }
+    }catch{if(signal.aborted)return}
    }
+   const chunks=[]
+   let next=0,done=0
+   async function download(){
+    while(next<project.parts.length){
+     const i=next++,id=project.parts[i]
+     const r=await fetch(id.startsWith('data:')?id:'/api/cms?op=part&id='+id,{signal})
+     if(!r.ok)throw Error()
+     chunks[i]=await r.arrayBuffer()
+     update('Loading model · '+Math.round(++done*100/project.parts.length)+'%')
+    }
+   }
+   await Promise.all(Array.from({length:4},download))
    const data=await new Blob(chunks).arrayBuffer()
-   if(!controller.signal.aborted)set(parseModel(data,'preview.'+project.format))
+   if(!signal.aborted)set(parseModel(data,'preview.'+project.format))
   }
-  load().catch(()=>set(false))
+  load().catch(()=>{if(!signal.aborted)set(false)})
   return()=>controller.abort()
  },[project])
- if(!model)return <p role="status">{model===false?'Preview unavailable. Select a photo below.':'Loading 3D · '+progress+'%'}</p>
+ if(!model)return <p role="status">{model===false?'Preview unavailable. Select a photo below.':progress}</p>
  return <div className="scanModel"><Viewer id={6} value={0} shape={model.obj} wire={wire} scan/><button aria-pressed={wire} onClick={()=>toggle(!wire)}>{wire?'Show solid':'Show wireframe'}</button></div>
 }
 function Details({p,site,close}){

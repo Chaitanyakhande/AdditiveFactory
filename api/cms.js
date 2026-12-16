@@ -1,3 +1,4 @@
+const mesh=require('../preview.cjs')
 const {get,put,del}=require('@vercel/blob')
 const {createHash,timingSafeEqual}=require('node:crypto')
 const seed=require('../catalogue.json')
@@ -23,10 +24,30 @@ module.exports=async function handler(req,res){
  try{
   if(req.method==='GET'){
    if(op==='site')return res.json({...seed,...await read('site',{})})
-   if(!['media','image','part'].includes(op))return fail(404)
+   if(!['media','image','part','preview'].includes(op))return fail(404)
    const list=visible(await read('media',[]))
-   if(op==='media')return res.json(list)
+   if(op==='media')return res.json(list.map(mesh.describe))
    if(!validKey(id))return fail(404)
+   if(op==='preview'){
+    const project=list.find(p=>mesh.describe(p).previewId===id)
+    if(!project)return fail(404)
+    const path='previews/'+id+'.gz'
+    const bytes=async name=>{
+     const entry=await get(name,options)
+     return entry?Buffer.from(await new Response(entry.stream).arrayBuffer()):null
+    }
+    let data=await bytes(path)
+    const cached=!!data
+    if(!data){
+     data=await mesh.preview(project,k=>bytes(partPath(k)))
+     await put(path,data,{access:'private',allowOverwrite:true,contentType:'application/octet-stream'}).catch(()=>{})
+    }
+    res.setHeader('Content-Type','application/octet-stream')
+    if(req.query.info==='1')return res.json({cached,bytes:data.length})
+    res.setHeader('Content-Encoding','gzip')
+    res.setHeader('X-Preview-Bytes',String(data.length))
+    return res.end(data)
+   }
    if(op==='part'){
     if(!list.some(x=>x.parts?.includes(id)))return fail(404)
     const chunk=await get(partPath(id),options)
@@ -82,6 +103,9 @@ module.exports=async function handler(req,res){
    try{photos=validate(b)}catch{return fail(400)}
    const old=await read('media',[])
    await write('media',photos)
+   const used=new Set(photos.map(x=>mesh.describe(x).previewId))
+   const stale=old.map(x=>mesh.describe(x).previewId).filter(k=>k&&!used.has(k))
+   if(stale.length)await del(stale.map(k=>'previews/'+k+'.gz')).catch(()=>{})
    const keep=assets(photos),removed=[...assets(old)].filter(id=>!keep.has(id))
    if(removed.length)await del(removed.map(id=>old.some(x=>x.parts?.includes(id))?partPath(id):imagePath(id))).catch(()=>{})
    return res.json(photos)

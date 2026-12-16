@@ -1,3 +1,4 @@
+const mesh=require('./preview.cjs')
 const {DatabaseSync}=require('node:sqlite'),http=require('http'),fs=require('fs'),crypto=require('crypto')
 const db=new DatabaseSync('factory.db'),password=process.env.ADMIN_PASSWORD
 if(!password||password.length<14)throw Error('Set ADMIN_PASSWORD to at least 14 characters')
@@ -24,9 +25,16 @@ if(!mime||!/^[-\w]+\.\w+$/.test(name)||!fs.existsSync('public/'+name))return sen
 return send(fs.readFileSync('public/'+name),200,mime)}
 const read=()=>({...seed,...JSON.parse(db.prepare('SELECT data FROM content WHERE id=1').get()?.data||JSON.stringify(seed))})
 if(path==='/api/site'&&!post)return send(read())
-if(path==='/api/media'&&!post)return send(visible(gallery()))
+if(path==='/api/media'&&!post)return send(visible(gallery()).map(mesh.describe))
 if(path==='/api/cms'&&!post){
  const id=new URL(q.url,'http://localhost').searchParams.get('id')
+ if(new URL(q.url,'http://localhost').searchParams.get('op')==='preview'){
+  const project=visible(gallery()).find(p=>mesh.describe(p).previewId===id)
+  if(!project)return send({},404)
+  const data=await mesh.preview(project,k=>Buffer.from(db.prepare('SELECT body FROM showcase WHERE id=?').get(k).body))
+  r.setHeader('Content-Encoding','gzip')
+  return send(data,200,'application/octet-stream')
+ }
  if(!visible(gallery()).some(x=>x.parts?.includes(id)))return send({},404)
  const row=db.prepare('SELECT body FROM showcase WHERE id=?').get(id)
  return row?send(Buffer.from(row.body),200,'application/octet-stream'):send({},404)
