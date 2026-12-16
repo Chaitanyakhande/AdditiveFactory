@@ -221,6 +221,13 @@ export function parseModel(buffer,name){
  obj.scale.setScalar(2.8/max);obj.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-2.8/max)
  return {obj,triangles:count/3,dimensions:size.toArray().map(n=>Number(n.toFixed(3))).join(' × ')}
 }
+export async function readModel(file,name=file.name){
+ const binary=/\.stl$/i.test(name)&&file.size>=84&&(new DataView(await file.slice(0,84).arrayBuffer()).getUint32(80,true)*50+84===file.size)
+ const limit=binary?50:8
+ if(file.size>limit*1048576)throw new RangeError('File size is '+(file.size/1048576).toFixed(1)+' MB. Export a binary STL up to 50 MB or an ASCII STL or OBJ up to 8 MB.')
+ if(!/\.(obj|stl)$/i.test(name))throw new RangeError('Export your model as STL or OBJ first.')
+ return parseModel(await file.arrayBuffer(),name)
+}
 export function QuoteFields({material,select,model,setModel,demo}){
 const input=useRef(),seq=useRef(0)
 async function load(e){
@@ -228,11 +235,7 @@ async function load(e){
  if(!file)return setModel(null)
  setModel({loading:true})
  try{
- const binary=/\.stl$/i.test(file.name)&&file.size>=84&&(new DataView(await file.slice(0,84).arrayBuffer()).getUint32(80,true)*50+84===file.size)
- const limit=binary?50:8
- if(file.size>limit*1048576)throw new RangeError('File size is '+(file.size/1048576).toFixed(1)+' MB. Export a binary STL up to 50 MB or an ASCII STL or OBJ up to 8 MB.')
- if(!/\.(obj|stl)$/i.test(file.name))throw new RangeError('Export your model as STL or OBJ first.')
- let result=parseModel(await file.arrayBuffer(),file.name)
+ const result=await readModel(file)
  if(token===seq.current)setModel({...result,file})
  }catch(err){if(token===seq.current)setModel({error:true,reason:err instanceof RangeError?err.message:"No readable mesh found. Re-export the model as a binary STL or OBJ with faces."})}}
 return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>Quantity<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>

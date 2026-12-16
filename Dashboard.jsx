@@ -1,3 +1,4 @@
+import {Viewer,readModel} from './Studio'
 import {demoFile} from './demoFiles'
 import {Images} from './Media'
 import React,{useState as state,useEffect,useRef} from 'react'
@@ -16,19 +17,51 @@ function csv(rows){
  const cell=x=>'"'+String(x??'').replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"'
  download(new Blob(['\ufeff'+[['Reference','Created UTC','Customer','Request','Details','Status','Quote INR','Follow-up'],...rows.map(m=>[ref(m),m.created,m.email,...split(m),status(m),m.amount,m.due])].map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv'}),'AdditiveFactory-enquiries.csv')
 }
+function EnquiryModel({item,auth}){
+ const [model,set]=state(null),[loading,busy]=state(false),[error,warn]=state('')
+ const source=useRef(null),request=useRef()
+ useEffect(()=>()=>request.current?.abort(),[])
+ async function open(action,local){
+  busy(true);warn('')
+  const controller=new AbortController()
+  request.current=controller
+  try{
+   let file=local||source.current
+   if(!file&&item.localAttachment)file=await demoFile(item.id)
+   else if(!file&&item.filename){
+    const response=await fetch('/api/file',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({id:item.id})})
+    if(!response.ok)throw Error()
+    file=await response.blob()
+   }
+   if(controller.signal.aborted)return
+   if(!file)return warn('The saved file is unavailable in this browser.')
+   if(!local)source.current=file
+   if(action==='download')return download(file,item.filename)
+   const name=local?.name||item.filename
+   const parsed=await readModel(file,name)
+   if(!controller.signal.aborted)set({...parsed,name})
+  }catch(e){
+   if(!controller.signal.aborted)warn(e instanceof RangeError?e.message:'Could not open the file. Check the attachment and try again.')
+  }finally{busy(false)}
+ }
+ return <div className="enquiryModel">
+ {item.filename?<><div className="fileActions">
+ {!model&&<button type="button" className="primary" disabled={loading} onClick={()=>open('preview')}>Preview 3D</button>}
+ <button type="button" disabled={loading} onClick={()=>open('download')}>↓ Download {item.filename}</button></div>
+ {item.localAttachment&&<p>Saved in this browser only.</p>}</>:!model&&<label>This earlier enquiry saved only the filename and dimensions. Select the original file for a temporary preview. It stays on this device.
+ <input aria-label="Choose local model" type="file" accept=".stl,.obj" disabled={loading} onChange={e=>{const file=e.target.files[0];e.target.value='';if(file)open('preview',file)}}/></label>}
+ {loading&&<p role="status">Opening file…</p>}
+ {error&&<p role="alert">{error}</p>}
+ {model&&<><button type="button" onClick={()=>set(null)}>Close preview ×</button>
+ <Viewer id={6} shape={model.obj} value={0}/>
+ <p>{!item.filename&&'Local preview · '}{model.name}<br/>{model.triangles.toLocaleString('en-US')} triangles · {model.dimensions} (file units)</p></>}
+ </div>
+}
 function Record({item,close,save,auth,site}){
  const [draft,edit]=state({id:item.id,stage:status(item),amount:item.amount??'',notes:item.notes||'',due:item.due||'',terms:item.terms||''}),[error,err]=state(''),[busy,setBusy]=state(false)
  const dialog=useRef()
  useEffect(()=>{dialog.current.showModal()},[])
  function field(k){return {value:draft[k],onChange:e=>edit({...draft,[k]:e.target.value})}}
- async function getFile(){
- try{
- if(item.localAttachment){
-  const file=await demoFile(item.id)
-  if(!file)return err('The local file is no longer available in this browser.')
-  return download(file,item.filename)
- }
- let r=await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({id:item.id})});if(!r.ok)throw Error();download(await r.blob(),item.filename)}catch{err('Could not download this attachment.')}}
  const [title,body]=split(item)
  async function submit(e){
  e.preventDefault()
@@ -39,8 +72,7 @@ function Record({item,close,save,auth,site}){
  return <dialog ref={dialog} onCancel={close}><form onSubmit={submit}>
  <div className="bar"><small>{ref(item)} · {stamp(item)}</small><button type="button" onClick={close} aria-label="Close enquiry">✕</button></div>
  <h2>{item.email}</h2><b>{title}</b><p>{body}</p>
- {item.filename&&<button type="button" onClick={getFile}>↓ Download {item.filename}{item.localAttachment?' · This browser only':''}</button>}
- {!item.filename&&/\.(stl|obj)\s*·/i.test(title)&&<p>Preview only. This earlier enquiry saved the filename and dimensions. Save a new demo enquiry with the file to make it downloadable here.</p>}
+ {(item.filename||/\.(stl|obj)\s*·/i.test(title))&&<EnquiryModel key={item.id} item={item} auth={auth}/>}
  <div className="pair"><label>Status<select {...field('stage')}>{stages.map(x=><option key={x}>{x}</option>)}</select></label><label>Follow-up date<input type="date" {...field('due')}/></label></div>
  <label>Quote total (INR)<input type="number" min=".01" max="999999999" step=".01" placeholder="Enter agreed total" {...field('amount')}/></label>
  <label>Scope, delivery and tax terms · visible on quote<textarea maxLength={1800} {...field('terms')}/></label>
