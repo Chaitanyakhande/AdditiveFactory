@@ -12,7 +12,29 @@ import '@fontsource/montserrat/latin-700.css'
 import '@fontsource/roboto-mono/latin-400.css'
 import './style.css'
 import seed from './catalogue.json'
-async function api(path,data){
+const shared=!!window.sharedCMS
+async function remote(path,data,key){
+ const r=await fetch('/api/cms?op='+path,data?{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)}:{})
+ if(!r.ok)throw Error(r.status===403?'Incorrect password':r.status===400?'Check your entries.':'CMS unavailable. Please try again.')
+ return r.json()
+}
+async function api(path,data,key){
+ if(shared){
+  if(path==='site')return remote(path).catch(()=>seed)
+  if(path==='media'){
+   if(!data)return remote(path)
+   const photos=[]
+   for(const photo of data){
+    const src=photo.src.startsWith('data:')?(await remote('upload',{src:photo.src},key)).src:photo.src
+    photos.push({...photo,src})
+   }
+   return remote(path,photos,key)
+  }
+  if(path==='admin'||path==='save'){
+   const site=await remote(path,data,key)
+   return {site,messages:JSON.parse(localStorage.getItem('af-demo')||'{}').messages||[]}
+  }
+ }
 if(path==='media')return localMedia(data)
 const saved=JSON.parse(localStorage.getItem('af-demo')||'null')||{site:seed,messages:[]}
 saved.site={...seed,...saved.site}
@@ -31,7 +53,7 @@ if(path==='resetText')saved.site=seed
 if(path==='save')saved.site=data
 if(path==='contact')saved.messages.unshift({id:Date.now(),created:new Date().toISOString().slice(0,19),email:data.email,message:data.service+' — '+data.message})
 localStorage.setItem('af-demo',JSON.stringify(saved))
-return saved
+return shared?{...saved,site:await remote("site")}:saved
 }
 const logo=<a href="/"><img src="/logo.jpg" alt="Additive Factory"/></a>
 function Model(){
@@ -57,5 +79,5 @@ return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false
 <Facility d={d}/><section id="services"><small>01 / SERVICES</small><h2>What we do</h2><Guide d={d}/></section>
 <Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>Industries we serve</h2><Guide d={d} industry/></section>
 <section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From CAD to delivery</h3><p>{d.workflow}</p></section>
-</>}<Gallery api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">Demo CMS</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
-createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo/>:<Site/>)
+</>}<Gallery api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
+createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)

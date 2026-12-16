@@ -40,3 +40,6 @@ Each service has its own #lab section, three selectable application guides and f
 
 Images tab in /admin/ supports 12 captioned photos on the home and service pages. Use Save images to apply edits. Demo images use IndexedDB on this origin. The Node backend uses factory.db. Keep the database private and backed up.
 Binary STL limit 50 MiB, OBJ or text STL 8 MiB, 1,050,000 triangles maximum. Only the Node backend stores files. Configure request size limits for base64 overhead (70 MB) and storage quotas before public use.
+
+Vercel shared CMS
+Set CMS_ADMIN_PASSWORD (random, production only) and connect a private Vercel Blob store with BLOB_READ_WRITE_TOKEN before building. Never expose either value to frontend code. With both variables, the Vercel build enables shared site text and gallery publishing at /admin/. Without them the static demo stays local. The public API serves published content only. Old demo edits are not imported. Enquiries, samples and quotes remain browser-only in the Vercel build. The separate SQLite app is unchanged.
