@@ -1,85 +1,115 @@
 import * as T from 'three'
-export function mount(canvas,mode){
-let renderer
-try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'high-performance'})}catch{canvas.className='fallback';return}
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
-cam.position.z=11.2
-let g=new T.TorusKnotGeometry(1.26,.56,160,24,2,3)
-g.center()
-const mat=new T.ShaderMaterial({uniforms:{phase:{value:0},wire:{value:mode}},vertexShader:`
-varying vec3 N,P; varying vec2 U;
-void main(){U=uv;P=(modelMatrix*vec4(position,1.)).xyz;N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
-`,fragmentShader:`
-varying vec3 N,P;varying vec2 U;uniform int wire;uniform float phase;
-void main(){
-vec3 n=normalize(N);
-float a=dot(n,normalize(vec3(-.5,.8,.35)));
-float v=.15+.62*smoothstep(-.48,.85,a)+.23*exp(-pow(abs(a-.72)*8.,2.))+.42*smoothstep(.65,1.,-a)+.3*pow(abs(n.x),5.);
-float h=P.y*44.;
-float lines=1.-smoothstep(.06,.22,abs(fract(h)-.5));
-float grain=fract(sin(dot(floor(P.xy*470.),vec2(12.9898,78.233)))*43758.54);
-vec3 c=mix(vec3(.025,.09,.16),vec3(.98,1.,1.),v)-.11*lines*(1.-smoothstep(.32,.85,fwidth(h)))+.065*(grain-.5);
-float wave=sin(phase-.32);
-float distanceToScan=P.y-1.58*wave;
-if(distanceToScan<0.||wire==1){
-vec2 grid=abs(fract(U*vec2(110.,18.)-vec2(phase*1.59154943,0.))-.5)/max(fwidth(U*vec2(110.,18.)-vec2(phase*1.59154943,0.)),vec2(.001));
-c=mix(vec3(.015,.19,.32),vec3(.04,.72,.97),v*.82)+vec3(.14,.43,.48)*(1.-smoothstep(.0,.85,min(grid.x,grid.y)));
-}
-float d=abs(distanceToScan);
-c+=vec3(.0,.49,.64)*exp(-14.*d);
-c=mix(c,vec3(.58,1.,1.),1.-smoothstep(.009,.009+max(.012,fwidth(P.y)),d));
-gl_FragColor=vec4(c,1.);}
-`})
-const mesh=new T.Mesh(g,mat);scene.add(mesh)
-let slow=0,quality=innerWidth<700?.82:1,good=0,disposed=false,lost=false
-let x=.33,y=-.25,drag,frame
-const media=matchMedia('(prefers-reduced-motion: reduce)')
-let reduced=media.matches,visible=false,last=0,phase=0,rx=x,ry=y
-function draw(now=performance.now()){
- frame=0
- if(!visible||document.hidden||disposed||lost)return
- const dt=last?Math.min(.06,(now-last)/1000):0
- if(last&&!reduced){
-  slow=dt>.026?slow+1:Math.max(0,slow-1)
-  if(slow>=12&&quality>.57){quality=Math.max(.57,quality*.82);slow=0;good=0;fit()}
-  if(dt<.019){if(++good>300&&quality<.95){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
+import {createKnot,createRope,arcRanges,createSlices,smooth} from './KnotGeometry'
+const FORM_END=3.25,INTRO_END=6.15
+export function mount(canvas,mode=2,onAvailable){
+ let renderer
+ try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}catch{canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},dispose(){}}}
+ onAvailable?.(true)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
+ cam.position.z=11.2
+ const g=createKnot(),group=new T.Group();scene.add(group)
+ const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:-3},layer:{value:0},edgeGlow:{value:0}},vertexShader:`
+ varying vec3 N,P,V; varying vec2 U;
+ void main(){U=uv;P=position;N=normalize(normalMatrix*normal);vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;gl_Position=projectionMatrix*v;}
+ `,fragmentShader:`
+ varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow;
+ void main(){
+ vec3 n=normalize(N),view=normalize(V);
+ float a=dot(n,normalize(vec3(-.48,.78,.56))),b=dot(n,normalize(vec3(.78,-.18,.48)));
+ float rim=pow(1.-abs(dot(n,view)),2.);
+ float broad=.19+.57*smoothstep(-.62,.9,a)+.23*smoothstep(-.3,.9,b);
+ float spec=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),20.);
+ float soft=pow(max(0.,dot(n,normalize(vec3(.68,.08,.8)))),8.);
+ float h=P.y*42.;
+ float lines=(1.-smoothstep(.07,.24,abs(fract(h)-.5)))*(1.-smoothstep(.25,.85,fwidth(h)));
+ float grain=fract(sin(dot(floor(P.xz*310.),vec2(12.9898,78.233)))*43758.54);
+ vec3 metal=mix(vec3(.045,.10,.15),vec3(.78,.86,.91),clamp(broad,0.,1.))+vec3(.40,.44,.47)*spec+vec3(.10,.14,.17)*soft+rim*.10;
+ metal-=lines*(.07+.07*layer);metal+=(grain-.5)*.025;
+ vec2 gridUV=U*vec2(96.,16.);vec2 w=max(fwidth(gridUV),vec2(.001));
+ vec2 grid=abs(fract(gridUV+.5)-.5)/w;
+ float gridLine=(1.-smoothstep(.04,.9,min(grid.x,grid.y)))*(1.-smoothstep(.48,1.15,max(w.x,w.y)));
+ vec3 blue=mix(vec3(.012,.075,.14),vec3(.025,.45,.69),clamp(broad+rim*.4,0.,1.))+vec3(.11,.48,.62)*gridLine+rim*vec3(.015,.11,.17);
+ float d=P.y-scan;
+ float metalAmount=(1.-cad)+cad*(1.-smoothstep(-.017,.017,d));
+ vec3 c=mix(blue,metal,clamp(metalAmount,0.,1.));
+ c+=edgeGlow*vec3(.025,.48,.65)*exp(-17.*abs(d));
+ c=mix(c,vec3(.69,1.,1.),edgeGlow*(1.-smoothstep(.008,.038+fwidth(P.y),abs(d))));
+ gl_FragColor=vec4(clamp(c,0.,1.),1.);
+ }`})
+ const mesh=new T.Mesh(g,mat);group.add(mesh)
+ const ropes=arcRanges.map(arc=>{const r=createRope(g,arc),m=new T.Mesh(r.geometry,mat);m.frustumCulled=false;group.add(m);return {...r,mesh:m}})
+ let slices=null,split=0
+ function ensureSlices(){
+  if(slices)return
+  slices=createSlices(g,10).map(s=>{const mesh=new T.Mesh(s.geometry,mat);mesh.visible=false;group.add(mesh);return {...s,mesh}})
  }
- last=now
- if(!reduced&&!drag)phase=(phase+dt*Math.PI/5)% (2*Math.PI)
- const ease=reduced?1:1-Math.exp(-dt*10)
- rx+=(x-rx)*ease;ry+=(y-ry)*ease
- mat.uniforms.phase.value=phase
- mesh.position.y=.083*Math.sin(phase*2)
- mesh.rotation.set(rx+.20*Math.sin(phase),ry+.32*Math.sin(phase*2),-.32+.21*Math.sin(phase))
- renderer.render(scene,cam)
- canvas.classList.add("modelReady")
- if(!reduced)schedule()
+ const media=matchMedia('(prefers-reduced-motion: reduce)')
+ let reduced=media.matches,chosen=mode,elapsed=reduced?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
+ let quality=1,slow=0,good=0,drag,x=.33,y=-.25,rx=x,ry=y,first=true
+ const mix=T.MathUtils.lerp
+ let cad=1,scan=-3,glow=0
+ function draw(now=performance.now()){
+  frame=0
+  if(!visible||document.hidden||disposed||lost)return
+  const real=last?(now-last)/1000:0,dt=Math.min(.05,real)
+  if(last&&!reduced){
+   slow=real>.026?slow+1:Math.max(0,slow-1)
+   if(slow>=12&&quality>.62){quality=Math.max(.62,quality*.84);slow=0;good=0;fit()}
+   if(real<.019){if(++good>360&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
+  }
+  last=now
+  if(reduced)elapsed=INTRO_END
+  else if(!drag&&elapsed<INTRO_END)elapsed=Math.min(INTRO_END,elapsed+dt)
+  const forming=elapsed<FORM_END
+  if(forming){for(const r of ropes){r.mesh.visible=true;r.update(elapsed)}mesh.visible=false}
+  else {for(const r of ropes)r.mesh.visible=false}
+  const finish=smooth(FORM_END+.18,INTRO_END-.32,elapsed)
+  const wantLayers=!forming&&elapsed>=INTRO_END&&chosen===1
+  if(wantLayers)ensureSlices()
+  const ease=reduced||first?1:1-Math.exp(-dt*7)
+  split=mix(split,wantLayers?1:0,ease)
+  if(split<.004)split=0
+  if(split>.996)split=1
+  if(slices)for(const s of slices){s.mesh.visible=!forming&&split>0;s.mesh.position.y=s.offset*split}
+  mesh.visible=!forming&&split===0
+  const showIntro=elapsed<INTRO_END
+  const targetCad=showIntro?1:chosen===0?1:0
+  const targetScan=showIntro?mix(-2.55,2.55,finish):chosen===0?-3:3
+  const targetGlow=showIntro?smooth(FORM_END,FORM_END+.35,elapsed)*(1-smooth(INTRO_END-.45,INTRO_END,elapsed)):0
+  cad=mix(cad,targetCad,ease);scan=mix(scan,targetScan,ease);glow=mix(glow,targetGlow,ease)
+  mat.uniforms.cad.value=cad;mat.uniforms.scan.value=scan;mat.uniforms.layer.value=split;mat.uniforms.edgeGlow.value=glow
+  if(!reduced&&!drag&&!showIntro)phase=(phase+dt*.30)%(Math.PI*2)
+  rx=mix(rx,x,ease);ry=mix(ry,y,ease)
+  // The incoming arcs start apart in the wider framing, then camera eases back
+  // to the original close-up with the exact original knot orientation.
+  const settle=smooth(.25,FORM_END,elapsed)
+  cam.position.z=mix(15.8,11.2,settle)+split*.85
+  group.rotation.set(rx+.14*Math.sin(phase)*settle,ry+.27*Math.sin(phase*1.0)*settle,-.32+.10*Math.sin(phase)*settle)
+  group.position.y=showIntro?0:.055*Math.sin(phase*2)
+  renderer.render(scene,cam)
+  canvas.classList.add('modelReady');first=false
+  if(!reduced)schedule()
+ }
+ function schedule(){if(!frame&&visible&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
+ const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;last=0;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
+ observer.observe(canvas)
+ function wake(){last=0;if(document.hidden){cancelAnimationFrame(frame);frame=0}else schedule()}
+ function motion(){reduced=media.matches;if(reduced)elapsed=INTRO_END;wake()}
+ media.addEventListener('change',motion);document.addEventListener('visibilitychange',wake)
+ function fit(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
+  const ratio=Math.min(devicePixelRatio,1.8,Math.sqrt(960000/(w*h)))*quality
+  const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
+  cam.aspect=w/h;cam.updateProjectionMatrix()
+  if(canvas.width!==pw||canvas.height!==ph)renderer.setSize(pw,ph,false)
+ }
+ const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);fit()
+ canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,x,y];canvas.setPointerCapture(e.pointerId)}
+ canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;schedule()}
+ canvas.onpointermove=e=>{if(drag){y=drag[3]+(e.clientX-drag[0])*.012;x=drag[2]+(e.clientY-drag[1])*.009;schedule()}}
+ canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;x+=e.key==='ArrowUp'?-.2:e.key==='ArrowDown'?.2:0;schedule()}}
+ function contextLost(e){e.preventDefault();lost=true;canvas.classList.remove('modelReady');onAvailable?.(false);cancelAnimationFrame(frame);frame=0}
+ function contextRestored(){lost=false;last=0;fit();onAvailable?.(true);schedule()}
+ canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
+ return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=-3;glow=0;phase=0;x=.33;y=-.25;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onkeydown=null;cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }
-function schedule(){if(!frame&&visible&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
-const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;last=0;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
-observer.observe(canvas)
-function wake(){last=0;if(document.hidden){cancelAnimationFrame(frame);frame=0}else schedule()}
-function motion(){reduced=media.matches;wake()}
-media.addEventListener('change',motion)
-document.addEventListener('visibilitychange',wake)
-function fit(){
- const size=canvas.clientWidth
- if(!size)return
- const pixels=Math.round(Math.min(size*devicePixelRatio,size*1.22,760)*quality)
- if(canvas.width!==pixels||canvas.height!==pixels)renderer.setSize(pixels,pixels,false)
-}
-const resize=new ResizeObserver(()=>{fit();schedule()})
-resize.observe(canvas)
-canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,x,y];canvas.setPointerCapture(e.pointerId)}
-canvas.onpointerup=canvas.onpointercancel=()=>drag=null
-canvas.onpointermove=e=>{
-if(drag){y=drag[3]+(e.clientX-drag[0])*.012;x=drag[2]+(e.clientY-drag[1])*.009}
-else if(!reduced&&e.pointerType==='mouse'){x=.33+(e.offsetY/canvas.clientHeight-.5)*.55;y=-.25+(e.offsetX/canvas.clientWidth-.5)*.85}
-schedule()}
-canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;x+=e.key==='ArrowUp'?-.2:e.key==='ArrowDown'?.2:0;schedule()}}
-function contextLost(e){e.preventDefault();lost=true;canvas.classList.remove('modelReady');cancelAnimationFrame(frame);frame=0}
-function contextRestored(){lost=false;last=0;fit();schedule()}
-canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
-return {setMode(next){mat.uniforms.wire.value=next;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onkeydown=null;cancelAnimationFrame(frame);g.dispose();mat.dispose();renderer.dispose();renderer.forceContextLoss()}}
-}
-

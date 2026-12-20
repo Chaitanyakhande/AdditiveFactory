@@ -20,18 +20,18 @@ if(!r.ok)throw Error(r.status===403?'Incorrect password':r.status===429?'Try aga
 return r.json()}
 const logo=<a href="/"><img src="/logo.jpg" width="531" height="181" style={{height:"auto"}} alt="Additive Factory" decoding="async"/></a>
 function Model(){
-const ref=useRef(),[mode,set]=state(0)
+const ref=useRef(),[mode,set]=state(2),[available,setAvailable]=state(true)
 const instance=useRef(),modeRef=useRef(mode)
 modeRef.current=mode
 effect(()=>{
  let visible=false,disposed=false,job=0
- const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current)})}
+ const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current,setAvailable)})}
  const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;start()},{rootMargin:'0px'})
  io.observe(ref.current);window.addEventListener('afprintend',start)
  return()=>{disposed=true;cancelAnimationFrame(job);io.disconnect();window.removeEventListener('afprintend',start);instance.current?.dispose()}
 },[])
 effect(()=>instance.current?.setMode(mode),[mode])
-return <aside><canvas tabIndex="0" aria-label="3D knot. Drag or use arrow keys to rotate." className="heroModel" ref={ref}/><div className="tools"><small>↔ DRAG TO TURN</small><button onClick={()=>set(1-mode)}>{mode?'Solid':'Show lines'} ◇</button></div></aside>}
+return <aside className="knotHero"><canvas tabIndex={available?0:-1} aria-label="3D knot forming from two curved tubes. Drag or use arrow keys to rotate." className="heroModel" ref={ref}/>{available&&<div className="knotTools"><div className="knotModes" role="group" aria-label="Knot viewing mode">{['CAD','Layers','Finished'].map((label,i)=><button key={label} aria-pressed={mode===i} onClick={()=>set(i)}>{label}</button>)}</div><div className="knotActions"><small>↔ DRAG TO ROTATE</small><button className="knotReplay" aria-label="Replay knot formation" onClick={()=>{set(2);instance.current?.replay()}}>↻ Replay formation</button></div></div>}</aside>}
 function Contact({d,material,select,current}){
 const [model,setModel]=state(null)
 const [msg,set]=state('')

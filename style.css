@@ -165,3 +165,24 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
  .player .controls button{min-width:40px;min-height:42px}
  .player .caption{min-height:80px;padding:4px 14px 16px}
 }
+
+.knotHero{min-width:0}
+.knotHero:before{bottom:15%;height:9%;opacity:.40}
+.knotTools{display:grid;justify-items:center;gap:10px;position:relative;z-index:1}
+.knotModes{display:inline-flex;gap:4px;border:1px solid #13263b20;padding:4px;background:#f8fbfb;border-radius:9px}
+.knotModes button{min-width:80px;padding:10px 16px;border:0;border-radius:6px;font-size:13px;line-height:1.25;font-weight:700}
+.knotModes button[aria-pressed=true]{background:#13263b;color:#fff}
+.knotModes button:not([aria-pressed=true]):hover{background:#e0edf0}
+.knotActions{display:flex;align-items:center;justify-content:center;gap:18px}
+.knotActions small{font-size:10px;letter-spacing:.08em}
+.knotReplay{font:400 11px 'Roboto Mono',monospace;color:#1b5268;padding:8px 0;min-height:36px}
+.knotReplay:hover{color:#00759a}
+@media(max-width:800px){
+ .knotHero{width:min(100%,460px);margin:0 auto}
+ .knotHero:before{bottom:21%;height:8%}
+ .knotHero .heroModel{aspect-ratio:1.06;max-height:440px}
+ .knotTools{gap:6px;margin-top:-6px}
+ .knotModes button{padding:10px 15px;min-width:74px;min-height:42px}
+ .knotActions{gap:12px;flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.knotReplay{display:none}}
