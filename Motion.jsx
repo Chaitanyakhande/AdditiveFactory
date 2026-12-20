@@ -11,11 +11,11 @@ function finishEntrance(){
  if(!el||el.dataset.active)return
  const logo=document.querySelector('header>a:first-child img'),badge=el.querySelector('.af-badge'),mold=el.querySelector('.af-mold')
  let timers=[],flight,closed=false,rendering
- const events=['pointerdown','keydown','wheel','resize']
- const skip=()=>dismiss()
+ const events=['pointerdown','keydown','wheel','resize','pagehide']
+ const skip=(event)=>{if(event.type==='keydown'&&event.key!=='Escape'&&event.key!=='Tab')return;dismiss()}
  function dismiss(){
   if(closed)return;closed=true
-  timers.forEach(clearTimeout);clearTimeout(window.afPrintTimeout);rendering?.dispose()
+  timers.forEach(clearTimeout);flight?.cancel();clearTimeout(window.afPrintTimeout);rendering?.dispose()
   for(const name of events)window.removeEventListener(name,skip)
   root.classList.remove('af-printing','af-word-ready');el.remove()
   window.dispatchEvent(new Event('afprintend'))
@@ -31,17 +31,18 @@ function finishEntrance(){
   const b=logo.getBoundingClientRect(),h=logo.closest('header').getBoundingClientRect()
   if(!b.width||!b.height)return dismiss()
   el.style.setProperty('--af-header',Math.max(0,h.bottom)+'px')
+  el.querySelector('.af-skip')?.addEventListener('click',dismiss,{once:true})
   // Match the exact source image crop: emblem = first 181px; wordmark = right 338px.
   Object.assign(mold.style,{left:b.left+b.width*193/531+'px',top:b.top+'px',width:b.width*338/531+'px',height:b.height+'px'})
   clearTimeout(window.afPrintTimeout)
-  window.afPrintTimeout=setTimeout(dismiss,5000)
+  window.afPrintTimeout=setTimeout(dismiss,6200)
   rendering=startFabrication(el,logo)
   el.classList.add('af-running')
   timers.push(setTimeout(()=>{
    if(closed||!el.isConnected)return
    // The wordmark is revealed in-place, never translated.
    root.classList.add('af-word-ready');mold.style.visibility='hidden'
-  },2420))
+  },2820))
   timers.push(setTimeout(()=>{
    if(closed||!el.isConnected)return
    const target=logo.getBoundingClientRect(),m=badge.getBoundingClientRect()
@@ -50,11 +51,11 @@ function finishEntrance(){
    final.style.animation='none';final.style.opacity='1'
    if(rendering){rendering.dispose();rendering=null;el.querySelector('.af-render').style.visibility='hidden'}
    badge.querySelector('.af-print-svg').style.visibility='hidden'
-   const dx=target.left+target.height/2-m.left-m.width/2,dy=target.top+target.height/2-m.top-m.height/2
+   const dx=target.left+target.width*181/531/2-m.left-m.width/2,dy=target.top+target.height/2-m.top-m.height/2
    for(const selector of ['.af-bed','.af-back'])el.querySelector(selector)?.animate([{opacity:1},{opacity:0}],{duration:520,fill:'forwards',easing:'ease-out'})
-   flight=badge.animate([{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+target.height/m.width+')'}],{duration:760,easing:'cubic-bezier(.22,.78,.25,1)',fill:'forwards'})
+   flight=badge.animate([{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+target.width*181/531/m.width+')'}],{duration:760,easing:'cubic-bezier(.22,.78,.25,1)',fill:'forwards'})
    flight.finished.then(dismiss,dismiss)
-  },2700))
+  },3100))
  }
  begin()
 }
@@ -83,12 +84,11 @@ export function useRoute(d){
    if(!motion.matches)target?.animate([{opacity:.65,transform:'translate3d(0,5px,0)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.75,.25,1)'})
    pending.current=null
   }else if(location.hash)position(location.hash)
-  if(path==='/gallery'&&!document.querySelector('.portfolio'))return
   finishEntrance()
  },[d,path])
  useEffect(()=>{
   if(!d)return
-  const onBack=()=>{pending.current=null;change(clean(location.pathname))}
+  const onBack=()=>{pending.current=new URL(location.href);const next=clean(location.pathname);if(next===lastPath.current){position(location.hash);pending.current=null;}else change(next)}
   function navigate(e){
    const a=e.target.closest?.('a[href]')
    if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return
@@ -117,6 +117,7 @@ export function useVisible(ref,margin='0px'){
  useEffect(()=>{
   const el=ref.current
   if(!el)return
+  if(!('IntersectionObserver' in window)){set(true);return}
   const observer=new IntersectionObserver(([entry])=>set(entry.isIntersecting),{rootMargin:margin})
   observer.observe(el)
   return()=>observer.disconnect()

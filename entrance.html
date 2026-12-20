@@ -2,7 +2,7 @@
 #fabrication{display:none;position:fixed;inset:0;z-index:10000;pointer-events:none;overflow:hidden;--af-header:0px}
 html.af-printing #fabrication{display:block}
 html.af-printing header>a:first-child img{visibility:hidden}
-html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-path:inset(0 0 0 35.9%)}
+html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-path:inset(0 0 0 36.3465%)}
 #fabrication .af-back{position:absolute;inset:var(--af-header) 0 0;background:radial-gradient(ellipse at 50% 46%,#32556a 0%,#152d40 42%,#081522 100%)}
 #fabrication .af-stage{position:absolute;inset:var(--af-header) 0 0;display:grid;place-items:center}
 #fabrication .af-bed{position:absolute;left:50%;top:50%;width:min(75vw,590px);height:min(55vw,370px);transform:translate(-50%,-42%) perspective(800px) rotateX(22deg);border:1px solid #63889b80;border-radius:9px;background:repeating-linear-gradient(0deg,transparent 0 17px,#87b0c61b 17px 18px),repeating-linear-gradient(90deg,transparent 0 17px,#87b0c61b 17px 18px),linear-gradient(145deg,#213c4c,#0e2231);box-shadow:0 8px 0 #081622,0 20px 60px #0007,inset 0 0 30px #040d1770}
@@ -25,8 +25,8 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 #fabrication.af-running .af-left{animation:afAssembleLeft .62s cubic-bezier(.25,.75,.18,1) 1.70s both}
 #fabrication.af-running .af-right{animation:afAssembleRight .58s cubic-bezier(.25,.75,.18,1) 1.77s both}
 #fabrication.af-running .af-head{animation:afTool 1.48s linear .05s both}
-#fabrication.af-running .af-final-face{animation:afExactFace .18s ease-out 2.43s both}
-#fabrication.af-3d-active.af-running .af-final-face{animation:afExactFace .18s ease-out 2.5s both}
+#fabrication.af-running .af-final-face{animation:afExactFace .18s ease-out 2.83s both}
+#fabrication.af-3d-active.af-running .af-final-face{animation:afExactFace .18s ease-out 2.90s both}
 @keyframes afDeposit{to{clip-path:inset(0)}}
 @keyframes afAssembleLeft{0%{transform:translate(-90px,19px)}28%{transform:translate(-76px,2px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
 @keyframes afAssembleRight{0%{transform:translate(98px,-12px)}28%{transform:translate(80px,-27px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
@@ -45,12 +45,12 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 #fabrication .af-ram:before{content:"";position:absolute;right:100%;top:28%;height:44%;width:32%;background:linear-gradient(#0ec8f1,#00769d);box-shadow:0 0 5px #00b8e3;transform-origin:right;transform:scaleX(0)}
 #fabrication .af-flow{position:absolute;z-index:3;left:-6%;right:-6%;top:49%;height:1px;background:linear-gradient(90deg,transparent,#00c8f2,#62e9ff,transparent);box-shadow:0 0 6px #00b8f7;opacity:0;transform-origin:right}
 #fabrication.af-running .af-mold{opacity:1}
-#fabrication.af-running .af-die-top{animation:afMoldTop 2.42s cubic-bezier(.35,.1,.22,1) both}
-#fabrication.af-running .af-die-bottom{animation:afMoldBottom 2.42s cubic-bezier(.35,.1,.22,1) both}
-#fabrication.af-running .af-ram{animation:afRam 1.32s ease-in-out .34s both}
-#fabrication.af-running .af-ram:before{animation:afFeed .64s ease-in-out .65s both}
-#fabrication.af-running .af-flow{animation:afFlow .74s linear .67s both}
-#fabrication.af-running .af-word-fill{animation:afFill .72s cubic-bezier(.35,.1,.25,1) .72s both}
+#fabrication.af-running .af-die-top{animation:afMoldTop 2.78s cubic-bezier(.35,.1,.22,1) both}
+#fabrication.af-running .af-die-bottom{animation:afMoldBottom 2.78s cubic-bezier(.35,.1,.22,1) both}
+#fabrication.af-running .af-ram{animation:afRam 1.52s ease-in-out .40s both}
+#fabrication.af-running .af-ram:before{animation:afFeed .74s ease-in-out .75s both}
+#fabrication.af-running .af-flow{animation:afFlow .86s linear .77s both}
+#fabrication.af-running .af-word-fill{animation:afFill .85s cubic-bezier(.35,.1,.25,1) .82s both}
 @keyframes afMoldTop{0%{opacity:0;transform:translateY(-80%)}9%{opacity:1}24%,70%{opacity:1;transform:translateY(0)}90%{opacity:1;transform:translateY(-79%)}100%{opacity:0;transform:translateY(-90%)}}
 @keyframes afMoldBottom{0%{opacity:0;transform:translateY(80%)}9%{opacity:1}24%,70%{opacity:1;transform:translateY(0)}90%{opacity:1;transform:translateY(79%)}100%{opacity:0;transform:translateY(90%)}}
 @keyframes afRam{0%{opacity:0;transform:translateX(30%)}20%,79%{opacity:1;transform:translateX(-25%)}100%{opacity:0;transform:translateX(30%)}}
@@ -58,15 +58,28 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 @keyframes afFlow{0%{opacity:0;transform:scaleX(0)}15%{opacity:1}85%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1)}}
 @keyframes afFill{to{clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){#fabrication{display:none!important}html.af-printing header>a:first-child img{visibility:visible;clip-path:none}}
+
+#fabrication .af-skip{pointer-events:auto;position:absolute;right:clamp(16px,4vw,64px);bottom:clamp(18px,4vh,42px);z-index:5;color:#e1f5ff;background:#132d43;border:1px solid #65889c;border-radius:5px;padding:10px 16px;font:500 12px Montserrat,sans-serif;letter-spacing:.01em}
+#fabrication .af-skip:hover,#fabrication .af-skip:focus-visible{background:#294d66;outline:2px solid #28c8ef;outline-offset:3px}
+#fabrication .af-stage{overflow:hidden}
+#fabrication .af-stage:has(.af-badge){overflow:visible}
+@media(max-width:599px){
+#fabrication .af-badge{width:clamp(105px,32vw,171px)}
+#fabrication .af-bed{width:90vw;height:55vw}
+#fabrication .af-left{transform:translate(-62px,14px)}
+#fabrication .af-right{transform:translate(68px,-8px)}
+#fabrication .af-ram{right:-20%}
+}
 </style>
-<div id="fabrication" aria-hidden="true">
+<div id="fabrication">
 <script>
 if(location.pathname==='/'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  document.documentElement.classList.add('af-printing')
- window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing','af-word-ready');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},5800)
+ window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing','af-word-ready');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},7000)
 }
 </script>
 <div class="af-back"></div>
+<button type="button" class="af-skip" aria-label="Skip opening animation">Skip intro ›</button>
 <canvas class="af-render" aria-hidden="true"></canvas>
 <div class="af-stage">
  <div class="af-bed"></div>

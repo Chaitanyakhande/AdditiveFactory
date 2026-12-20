@@ -49,22 +49,23 @@ export function Player({id}){
 const driver=useRef(),time=useRef(0),[ready,prepare]=useState(false)
 const [play,setPlay]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),[t,setT]=useState(0),ref=useRef(),[visible,show]=useState(false)
 useEffect(()=>{let o=new IntersectionObserver(([e])=>{show(e.isIntersecting);if(e.isIntersecting)prepare(true)});o.observe(ref.current);return()=>o.disconnect()},[])
-useEffect(()=>{if(!play||!visible)return;let frame,last
- const interval=id<5?1000/60:1000/30
+useEffect(()=>{if(!play||!visible)return;let frame,last,hold=0
+ const interval=1000/30
  function tick(now){
-  if(document.hidden){last=now;frame=requestAnimationFrame(tick);return}
+  if(document.hidden){last=undefined;return}
   if(last&&now-last>=interval-1){
    const elapsed=Math.min(65,now-last)
    const old=time.current
-   time.current=(old+elapsed/2600)%3
+   if(old>=2.97){hold+=elapsed;if(hold>=1100){time.current=0;hold=0}}else time.current=Math.min(2.98,old+elapsed/2600)
    if(driver.current)driver.current(time.current)
    if(!driver.current||Math.floor(old)!==Math.floor(time.current))setT(time.current)
    last=now
   }else if(!last)last=now
   frame=requestAnimationFrame(tick)
  }
- frame=requestAnimationFrame(tick)
- return()=>cancelAnimationFrame(frame)},[play,visible])
+ const resume=()=>{cancelAnimationFrame(frame);last=undefined;if(!document.hidden)frame=requestAnimationFrame(tick)}
+ document.addEventListener('visibilitychange',resume);resume()
+ return()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',resume)}},[play,visible])
 let step=Math.floor(t)
 return <div ref={ref} className="player">{id<5?ready?<Viewer driver={driver} id={id} value={time.current} fallback={<Diagram id={id} t={t}/>}/>:<div className="stageReserve"/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={()=>setPlay(!play)}>{play?'Ⅱ Pause':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);time.current=i+.78;driver.current?.(time.current);setT(time.current)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
 }

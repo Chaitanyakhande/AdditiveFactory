@@ -183,6 +183,7 @@ function assemble(world,id,shape,webgl){
  }
  if(id===2){
   const solid=add(bracket(),steel),cad=add(bracket(),blue)
+  if(webgl){cad.material.dispose();cad.material=gridSurface()}
   const p=new T.Plane(new T.Vector3(1,0,0)),q=new T.Plane(new T.Vector3(-1,0,0))
   solid.material.clippingPlanes=[p];cad.material.clippingPlanes=[q]
   const coords=[]
@@ -247,7 +248,7 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  r=context?new T.WebGLRenderer({canvas,context,antialias:false,alpha:true}):software(canvas)
  }catch{fail(true);return}
  onRenderer?.(!!r.isWebGLRenderer)
- r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.15))
+ r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1:1.15))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
  cam.position.set(3.5,id===5?4.8:2.75,id===5?5.5:6.2);cam.lookAt(0,0,0)
  const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
@@ -269,8 +270,10 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
   }})
   render()
  }
- let frame=0
- function render(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;r.render(scene,cam)})}
+ let frame=0,visible=true,disposed=false
+ function render(){if(!frame&&visible&&!document.hidden&&!disposed)frame=requestAnimationFrame(()=>{frame=0;if(visible&&!document.hidden&&!disposed)r.render(scene,cam)})}
+ const io=new IntersectionObserver(([e])=>{visible=e.isIntersecting;if(visible)render();else{cancelAnimationFrame(frame);frame=0}});io.observe(canvas)
+ const wake=()=>{if(!document.hidden)render()};document.addEventListener('visibilitychange',wake)
  update.current=t=>{animate(t,T.MathUtils.clamp((t-.8)/.98,0,1),T.MathUtils.clamp((t-1.85)/.76,0,1));render()}
  reset.current=()=>{orbit.reset();render()}
  orbit.addEventListener('change',render)
@@ -290,7 +293,7 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
   }
   sweep=requestAnimationFrame(reveal)
  }
- return()=>{cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('wheel',wheel,true);orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null;if(driver)driver.current=null}
+ return()=>{disposed=true;io.disconnect();document.removeEventListener('visibilitychange',wake);cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('wheel',wheel,true);orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();if(r.isWebGLRenderer)r.forceContextLoss();update.current=null;if(driver)driver.current=null}
  },[id,shape,scan])
  useEffect(()=>switchMode.current?.(wire),[wire,id,shape])
  useEffect(()=>update.current?.(value),[value])

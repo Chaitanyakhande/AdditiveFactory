@@ -129,3 +129,26 @@ input[type=file]{margin-bottom:5px;min-width:0;font-size:14px}
 .viewport>div span{white-space:normal;text-align:center;line-height:1.4}
 .modeHint{font-size:13px;line-height:1.5;color:#bee7ff;text-align:center;margin-top:12px}
 @media(max-width:480px){#services .row{font-size:17px}.hero h1{font-size:clamp(41px,11vw,56px)}}
+
+
+/* Motion is deliberate: don't animate geometry, grid widths or typography. */
+a,button{transition:color .18s ease,background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+header>a:first-child{flex:0 0 auto}
+header>a:first-child img,footer>a:first-child img{aspect-ratio:531/181;object-fit:contain}
+header{min-height:92px}
+.hero{min-height:78vh}
+.hero .cta,#contact .cta{transform:none}
+.hero .cta:hover,#contact .cta:hover{transform:translateY(-2px)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:2px solid #087da7;outline-offset:4px}
+#contact a:focus-visible,#contact button:focus-visible{outline-color:#91e7ff}
+.hero aside:before{pointer-events:none;filter:none;opacity:.68}
+.player,.viewport,.stage{isolation:isolate}
+@media(max-width:800px){header{min-height:72px}.hero{min-height:0}.tools{min-height:40px}.hero article{padding-bottom:16px}header>a:first-child img{max-width:36vw}}
+@media(max-width:420px){header .cta{padding:10px 11px}header{gap:5px}}
+@media(prefers-reduced-motion:reduce){a,button{transition:none!important}.cta:hover{transform:none}}
+
+.afFinishTool{animation:afFinishTool 4.6s cubic-bezier(.35,.12,.3,1) infinite}
+.afFinishReveal{transform-box:fill-box;transform-origin:left;animation:afFinishReveal 4.6s cubic-bezier(.35,.12,.3,1) infinite}
+@keyframes afFinishTool{0%,9%{transform:translateX(0)}69%,90%{transform:translateX(145px)}100%{transform:translate(145px,-50px)}}
+@keyframes afFinishReveal{0%,9%{transform:scaleX(0)}69%,100%{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.afFinishTool{display:none}.afFinishReveal{animation:none;transform:none}}

@@ -26,7 +26,7 @@ function box(parent,w,h,d,m,x=0,y=0,z=0,r=.025){
  return mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w*.2,h*.2,d*.2)),m,parent,x,y,z)
 }
 function cylinder(parent,r,h,m,x=0,y=0,z=0,r2=r){
- return mesh(new T.CylinderGeometry(r,r2,h,48),m,parent,x,y,z)
+ return mesh(new T.CylinderGeometry(r,r2,h,24),m,parent,x,y,z)
 }
 function shapeFrom(commands){
  const shape=new T.Shape()
@@ -207,10 +207,10 @@ export function startFabrication(el,logo){
  if(!canvas||!badge||!mold||innerWidth<600)return null
  let renderer,frame=0,stopped=false,print,machining
  try{
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'})
+  const context=canvas.getContext('webgl2',{alpha:true,antialias:false,powerPreference:'high-performance'})
   if(!context)return null
-  renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,powerPreference:'high-performance'})
-  renderer.debug.onShaderError=()=>{throw Error('Intro shader unavailable')};renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.outputColorSpace=T.SRGBColorSpace
+  renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:false,powerPreference:'high-performance'})
+  renderer.debug.onShaderError=()=>{throw Error('Intro shader unavailable')};renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.15,Math.sqrt(1250000/(el.clientWidth*el.clientHeight))));renderer.outputColorSpace=T.SRGBColorSpace
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06
   renderer.setSize(el.clientWidth,el.clientHeight,false)
   print=makePrint();machining=makeMold(logo)
@@ -225,7 +225,7 @@ export function startFabrication(el,logo){
  let start=performance.now()
  function draw(now){
   if(stopped)return
-  const t=Math.min(2.65,(now-start)/1000)
+  const t=Math.min(2.65,(now-start)/1150)
   renderer.setScissorTest(false);renderer.clear();renderer.setScissorTest(true)
   print.update(t,bounds.width,bounds.height,b.width)
   region({x:bounds.left,y:bounds.top,w:bounds.width,h:bounds.height},print.scene,print.camera)
@@ -240,6 +240,6 @@ export function startFabrication(el,logo){
   geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())
   renderer.dispose();renderer.forceContextLoss()
  }
- try{renderer.compile(print.scene,print.camera);renderer.compile(machining.scene,machining.camera);start=performance.now();draw(start);start=performance.now()}catch(err){dispose();return null}
+ try{renderer.compile(print.scene,print.camera);renderer.compile(machining.scene,machining.camera);start=performance.now();draw(start)}catch(err){dispose();return null}
  canvas.addEventListener('webglcontextlost',lost);el.classList.add('af-3d-active');return {dispose}
 }

@@ -18,13 +18,14 @@ if(path==='media'&&data)data=await transfer(data,(op,v)=>api(op,v,key),true)
 let r=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)}:{})
 if(!r.ok)throw Error(r.status===403?'Incorrect password':r.status===429?'Try again in a minute.':'Check your entries and retry.')
 return r.json()}
-const logo=<a href="/"><img src="/logo.jpg" alt="Additive Factory"/></a>
+const logo=<a href="/"><img src="/logo.jpg" width="531" height="181" style={{height:"auto"}} alt="Additive Factory" decoding="async"/></a>
 function Model(){
 const ref=useRef(),[mode,set]=state(0)
-const instance=useRef()
+const instance=useRef(),modeRef=useRef(mode)
+modeRef.current=mode
 effect(()=>{
  let visible=false,disposed=false,job=0
- const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,0)})}
+ const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current)})}
  const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;start()},{rootMargin:'0px'})
  io.observe(ref.current);window.addEventListener('afprintend',start)
  return()=>{disposed=true;cancelAnimationFrame(job);io.disconnect();window.removeEventListener('afprintend',start);instance.current?.dispose()}
