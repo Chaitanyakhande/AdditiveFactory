@@ -1,33 +1,14 @@
 <style>
 html,body{margin:0}
-#fabrication{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 46%,#14374d,#081d30 65%);color:#eaf9ff;pointer-events:none;contain:strict;animation:afSafety .3s ease 3s forwards}
-#fabrication::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#6bdeff40 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse at center,black,transparent 71%)}
-#fabrication svg{width:clamp(230px,28vw,330px);display:block;overflow:visible}
-#fabrication .part{animation:afDeposit .85s cubic-bezier(.35,0,.3,1) both}
-#fabrication .gantry{animation:afBuild .85s cubic-bezier(.35,0,.3,1) both}
-#fabrication .head{animation:afTraverse .17s ease-in-out 5 alternate both}
-#fabrication .stamp{animation:afLetters .6s ease-out both}
-#fabrication.done{animation:afOpen .44s cubic-bezier(.68,0,.2,1) forwards}
-#fabrication.done:after{content:"";position:absolute;inset:0 0 auto;height:3px;background:#82faff;box-shadow:0 0 22px 5px #02caff;animation:afEdge .44s cubic-bezier(.68,0,.2,1) forwards}
-@keyframes afDeposit{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
-@keyframes afBuild{0%{transform:translateY(146px)}90%{opacity:1}100%{transform:translateY(53px);opacity:0}}
-@keyframes afTraverse{from{transform:translateX(101px)}to{transform:translateX(219px)}}
-@keyframes afLetters{from{opacity:0;transform:translateY(10px)}}
-@keyframes afSafety{to{opacity:0;visibility:hidden}}
-@keyframes afOpen{from{clip-path:inset(0)}to{clip-path:inset(0 0 100% 0);visibility:hidden}}
-@keyframes afEdge{from{transform:translateY(100dvh)}to{transform:translateY(0)}}
+#fabrication{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#0a1b29;pointer-events:none;animation:bootSafe .2s 4s forwards}
+#fabrication svg{width:124px;display:block;overflow:visible}
+#fabrication .bead{stroke-dasharray:1;animation:traceMark 1.1s ease-in-out infinite alternate}
+@keyframes traceMark{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes bootSafe{to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#fabrication{display:none}}
 </style>
 <div id="fabrication" aria-hidden="true">
-<svg viewBox="0 0 320 245" xmlns="http://www.w3.org/2000/svg">
-<defs>
-<linearGradient id="afResin" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#99f7ff"/><stop offset=".48" stop-color="#11c5ff"/><stop offset="1" stop-color="#0087ed"/></linearGradient>
-<linearGradient id="afLight"><stop stop-color="#00c6ff" stop-opacity="0"/><stop offset=".5" stop-color="#c9ffff"/><stop offset="1" stop-color="#00c6ff" stop-opacity="0"/></linearGradient>
-<pattern id="afLayers" width="2" height="4" patternUnits="userSpaceOnUse"><path d="M0 0H2" stroke="#092e52" stroke-width="1" opacity=".45"/></pattern>
-<path id="afPart" d="M148 55H171Q174 55 176 59L220 136Q223 143 216 143H151Q146 143 149 137L159 121Q160 118 164 118H180L145 60Q143 55 148 55ZM130 95Q132 92 135 92H154Q158 92 156 96L131 140Q130 143 126 143H107Q101 143 104 137Z"/>
-</defs>
-<g fill="none" stroke="#77ceeb" stroke-width=".8" opacity=".45"><use href="#afPart"/><path d="M56 155H264M82 63V51H94M226 51H238V63M82 137V149H94M226 149H238V137"/></g>
-<g class="part"><use href="#afPart" y="3" fill="#0368a8"/><use href="#afPart" fill="url(#afResin)"/><use href="#afPart" fill="url(#afLayers)"/></g>
-<g class="gantry"><rect x="53" y="-1" width="214" height="2" fill="url(#afLight)"/><g class="head"><path d="M-11 -21H11V-12L4 -6V-3H-4V-6L-11 -12Z" fill="#bcecff"/><path d="M-11 -15H11" stroke="#36789e" stroke-width="2"/><circle r="3" fill="#fff"/></g></g>
-<text class="stamp" text-anchor="middle" x="160" y="195" font-family="Arial,sans-serif" font-size="16" font-weight="700" letter-spacing="3" fill="#e9f8ff">ADDITIVE FACTORY</text>
+<svg stroke="#25536e" viewBox="0 0 160 124" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path id="toolpath" style="stroke:inherit" pathLength="1" d="M67 17H95L143 105H65L79 81H103ZM49 54H76L47 105H20Z" stroke="#25536e" stroke-width="2" stroke-linejoin="round"/>
+<use href="#toolpath" class="bead" stroke="#72eaff" stroke-width="3"/>
 </svg></div>

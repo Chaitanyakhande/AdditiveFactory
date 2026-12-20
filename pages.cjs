@@ -5,7 +5,8 @@ const escape = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAl
 const fallback = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Additive Factory | Additive Manufacturing</title><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/app.js"></script></html>'
 const base = fs.existsSync('public/index.html') ? fs.readFileSync('public/index.html','utf8') : fallback
 const intro=fs.readFileSync('entrance.html','utf8')
-const markup=(shared,admin=false)=>base
+const fonts=fs.readdirSync('dist').filter(f=>/^montserrat-latin-(400|700)-.*\.woff2$/.test(f)).map(f=>'<link rel="preload" href="/'+f+'" as="font" type="font/woff2" crossorigin>').join('')
+const markup=(shared,admin=false)=>base.replace('<title>',fonts+'<title>')
  .replace('<title>',shared&&!admin?'<link rel="preload" href="/api/cms?op=site" as="fetch" crossorigin><title>':'<title>')
  .replace('<link rel="stylesheet"','<link rel="preload" href="/app.js" as="script"><link rel="stylesheet"')
  .replace('<div id="root">',(admin?'':intro)+'<div id="root">')

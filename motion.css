@@ -1,42 +1,4 @@
 main:focus{outline:none}
-#fabrication .part{transform-box:fill-box}
-@media(prefers-reduced-motion:no-preference){
- ::view-transition-group(root){animation-duration:.44s}
- ::view-transition-old(root){animation:darkenSheet .44s ease-out both;mix-blend-mode:normal}
- ::view-transition-new(root){animation:laySheet .44s cubic-bezier(.56,.04,.22,1) both;mix-blend-mode:normal}
- html[data-process=cast]::view-transition-new(root){animation-name:mouldOpen}
- html[data-process=scan]::view-transition-new(root){animation-name:scanAcross}
- .processPass{position:fixed;pointer-events:none;inset:0;z-index:9999;overflow:hidden;animation:passFade .44s both}
- .processPass:before,.processPass:after{content:'';display:block;position:absolute;top:0;left:0;width:100%;height:3px;background:#58f4ff;box-shadow:0 -6px 25px #00bdff;animation:lineUp .44s cubic-bezier(.56,.04,.22,1) both}
- .processPass.print:after{height:54px;background:repeating-linear-gradient(transparent 0 3px,#09b8f761 3px 4px);box-shadow:none}
- .processPass:is(.cast,.scan):before,.processPass:is(.cast,.scan):after{width:3px;height:100%;animation-name:lineRight}
- .processPass.cast:before{animation-name:dieLeft}
- .processPass.cast:after{animation-name:dieRight}
- .processPass.scan:after{display:none}
- .serviceHero>div:first-child,.hero article,.explain>div:first-child{animation:riseContent .48s cubic-bezier(.2,.75,.2,1) both}
- #infrastructure:not(.inView) *{animation-play-state:paused!important}
-}
-@keyframes riseContent{from{transform:translateY(14px);opacity:0}}
-@keyframes laySheet{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
-@keyframes mouldOpen{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
-@keyframes scanAcross{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-@keyframes darkenSheet{to{opacity:.65}}
-@keyframes lineUp{from{transform:translateY(100dvh)}to{transform:translateY(0)}}
-@keyframes lineRight{from{transform:translateX(0)}to{transform:translateX(100vw)}}
-@keyframes dieLeft{from{transform:translateX(50vw)}to{transform:translateX(0)}}
-@keyframes dieRight{from{transform:translateX(50vw)}to{transform:translateX(100vw)}}
-@keyframes passFade{0%,100%{opacity:0}15%,75%{opacity:1}}
+canvas.manufacture{position:fixed;inset:0;width:100%;height:100%;z-index:10001;pointer-events:none;aspect-ratio:auto;cursor:default;contain:strict}
+#infrastructure:not(.inView) *{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::after,*::before{animation:none!important;transition:none!important}}
-/* The narrow gap between the moving snapshots is the lit build line. */
-@media(prefers-reduced-motion:no-preference){
- html[data-process]::view-transition-image-pair(root){background:#20d8ff}
- html[data-process]::view-transition-old(root){animation:surfaceRetreat .44s cubic-bezier(.56,.04,.22,1) both}
- html[data-process=cast]::view-transition-old(root){animation-name:splitDie}
- html[data-process=scan]::view-transition-old(root){animation-name:laserRetreat}
- @keyframes surfaceRetreat{from{clip-path:inset(0 0 0)}to{clip-path:inset(0 0 calc(100% + 6px))}}
- @keyframes laserRetreat{from{clip-path:inset(0)}to{clip-path:inset(0 0 0 calc(100% + 6px))}}
- @keyframes splitDie{
-  from{clip-path:polygon(0 0,50% 0,50% 100%,50% 100%,50% 0,100% 0,100% 100%,0 100%)}
-  to{clip-path:polygon(0 0,-4px 0,-4px 100%,calc(100% + 4px) 100%,calc(100% + 4px) 0,100% 0,100% 100%,0 100%)}
- }
-}

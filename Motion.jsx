@@ -1,3 +1,4 @@
+import {manufacture,stopBuild} from './Manufacture'
 import React,{useLayoutEffect,useEffect,useState} from 'react'
 import {flushSync} from 'react-dom'
 import slugs from './routes.json'
@@ -6,22 +7,23 @@ import './motion.css'
 const clean=p=>p.replace(/\/$/,'')
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const services=slugs.map(s=>'/services/'+s)
-const titles=['print','cast','scan','print','cast']
+function isMould(path){return path===services[1]}
 function finishEntrance(){
  const curtain=document.getElementById('fabrication')
  if(!curtain)return
+ if(curtain.dataset.pending)return
+ curtain.dataset.pending='1'
+ function begin(){
+  if(!curtain.isConnected)return
+  curtain.remove()
+  if(!motion.matches&&!location.hash&&performance.now()<3900)manufacture(isMould(clean(location.pathname)),true)
+ }
+ if(motion.matches||location.hash)return begin()
  const dismiss=()=>curtain.remove()
  window.addEventListener('pointerdown',dismiss,{once:true,passive:true})
  window.addEventListener('keydown',dismiss,{once:true})
- const reveal=()=>{
-  if(!curtain.isConnected)return
-  if(motion.matches||performance.now()>2850)return curtain.remove()
-  curtain.classList.add('done')
-  setTimeout(()=>curtain.remove(),470)
- }
- const build=curtain.querySelector('.gantry').getAnimations?.()[0]
- if(build&&build.playState!=='finished')build.finished.then(reveal,()=>curtain.remove())
- else reveal()
+ const timer=setTimeout(begin,150)
+ document.fonts.ready.then(()=>{clearTimeout(timer);begin()})
 }
 function position(hash){
  const anchor=document.getElementById(hash.slice(1))
@@ -43,8 +45,7 @@ export function useRoute(d){
  },[d,path])
  useEffect(()=>{
   if(!d)return
-  const onBack=()=>{running?.skipTransition();flushSync(()=>change(clean(location.pathname)))}
-  let running
+  const onBack=()=>{stopBuild();flushSync(()=>change(clean(location.pathname)))}
   function navigate(e){
    const a=e.target.closest?.('a[href]')
    if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return
@@ -53,27 +54,12 @@ export function useRoute(d){
    if(url.origin!==location.origin||url.search||next===clean(location.pathname)||!['','/gallery',...services].includes(next))return
    e.preventDefault()
    document.getElementById('fabrication')?.remove()
-   running?.skipTransition()
-   const type=titles[services.indexOf(next)]||(next==='/gallery'?'scan':'print')
-   document.documentElement.dataset.process=type
-   const commit=()=>{
-    history.pushState(null,'',url)
-    flushSync(()=>change(next))
-    position(url.hash)
-    const main=document.querySelector('main')
-    main?.focus({preventScroll:true})
-    if(!motion.matches&&!document.startViewTransition){
-     const pass=document.createElement('div')
-     pass.className='processPass '+type
-     pass.setAttribute('aria-hidden','true')
-     document.body.append(pass)
-     setTimeout(()=>pass.remove(),550)
-    }
-   }
-   if(!motion.matches&&document.startViewTransition){
-    running=document.startViewTransition(commit)
-    running.ready.catch(()=>{})
-   }else commit()
+   stopBuild()
+   history.pushState(null,'',url)
+   flushSync(()=>change(next))
+   position(url.hash)
+   document.querySelector('main')?.focus({preventScroll:true})
+   if(!motion.matches)manufacture(isMould(next))
   }
   window.addEventListener('popstate',onBack)
   document.addEventListener('click',navigate)
