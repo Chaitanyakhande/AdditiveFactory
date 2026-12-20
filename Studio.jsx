@@ -4,6 +4,7 @@ import React,{useState,useEffect,useRef} from 'react'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {STLLoader} from 'three/addons/loaders/STLLoader.js'
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
 
@@ -204,24 +205,68 @@ function assemble(world,id,shape,webgl){
   }
  }
  if(id===3){
-  const floors=Array.from({length:5},(_,j)=>{
-   const g=new T.Group();world.add(g)
-   g.add(box(0,0,0,2.35,.068,1.45,0xe1edf1),box(0,.161,0,2.08,.27,1.25,0x287b9f))
-   for(let k=-3;k<=3;k++)g.add(box(k*.31,.161,.64,.029,.268,.038))
-   return g
-  })
-  const roof=box(0,0,0,2.4,.092,1.55,0xd5edf8),cap=box(.44,0,0,.56,.13,.74,steel)
+  // Each module shares the same dimensions; the slab, glazing and next floor
+  // touch exactly. Assemble bottom-to-top without intersecting moving pieces.
+  const baseTop=-.802,pitch=.323,slab=.055,width=2.34,depth=1.45
+  const concrete=new T.MeshStandardMaterial({color:0xd7e0e2,roughness:.58,metalness:.05})
+  const glass=new T.MeshStandardMaterial({color:0x39758b,roughness:.24,metalness:.22})
+  const frames=new T.MeshStandardMaterial({color:0xa7c0c9,roughness:.45,metalness:.28})
+  const mechanical=new T.MeshStandardMaterial({color:0x587181,roughness:.57})
+  const detail=(w,h,d,x=0,y=0,z=0)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
+  function combine(geometries,material){
+   const merged=mergeGeometries(geometries)
+   geometries.forEach(g=>g.dispose())
+   return new T.Mesh(merged,material)
+  }
+  const mold=new T.Group()
+  const floorSlab=new T.Mesh(new T.BoxGeometry(width,slab,depth),concrete)
+  floorSlab.position.y=slab/2
+  mold.add(floorSlab)
+  const facade=new T.Mesh(new T.BoxGeometry(2.12,pitch-slab,1.24),glass)
+  facade.position.y=(pitch+slab)/2
+  mold.add(facade)
+  const trim=[]
+  for(const z of [-.627,.627]){
+   for(let i=0;i<=7;i++)trim.push(detail(.018,pitch-slab,.018,-1.05+2.10*i/7,(pitch+slab)/2,z))
+   trim.push(detail(2.12,.019,.019,0,slab+.011,z))
+  }
+  for(const x of [-1.068,1.068]){
+   for(let i=0;i<=4;i++)trim.push(detail(.018,pitch-slab,.018,x,(pitch+slab)/2,-.61+1.22*i/4))
+   trim.push(detail(.019,.019,1.24,x,slab+.011,0))
+  }
+  mold.add(combine(trim,frames))
+  const floors=Array.from({length:5},()=>{const f=mold.clone();world.add(f);return f})
+  const roof=new T.Group();world.add(roof)
+  const roofSlab=new T.Mesh(new T.BoxGeometry(width,slab,depth),concrete);roofSlab.position.y=slab/2;roof.add(roofSlab)
+  const parapet=.062
+  roof.add(combine([detail(width-.06,parapet,.045,0,slab+parapet/2,depth/2-.047),detail(width-.06,parapet,.045,0,slab+parapet/2,-depth/2+.047),detail(.045,parapet,depth-.14,width/2-.05,slab+parapet/2,0),detail(.045,parapet,depth-.14,-width/2+.05,slab+parapet/2,0)],concrete))
+  // Rooftop access housing is integrated into this module, not a second floating piece.
+  const housing=new T.Mesh(new T.BoxGeometry(.58,.15,.47),mechanical);housing.position.set(.53,slab+.075,-.28);roof.add(housing)
+  const cap=new T.Mesh(new T.BoxGeometry(.64,.035,.53),concrete);cap.position.set(.53,slab+.15+.0175,-.28);roof.add(cap)
+  const plan=new T.Group();world.add(plan)
+  const outlineMat=new T.LineBasicMaterial({color:0x63d9f6,transparent:true,opacity:.8})
+  const sketch=new T.EdgesGeometry(new T.BoxGeometry(width,pitch,depth))
+  for(let j=0;j<5;j++){const line=new T.LineSegments(sketch,outlineMat);line.position.y=(j+.5)*pitch;plan.add(line)}
+  const roofSketch=new T.EdgesGeometry(new T.BoxGeometry(width,slab,depth))
+  const topLine=new T.LineSegments(roofSketch,outlineMat);topLine.position.y=5*pitch+slab/2;plan.add(topLine)
+  plan.position.y=baseTop
   return t=>{
-   const s=1+.18*(1-phase(t,0,.81))
-   floors.forEach((g,j)=>{
-    const u=phase(t,.55+j*.245,1.17+j*.245)
-    g.scale.set(s,1,s);g.position.y=-.76+j*.319+(.46+j*.16)*(1-u)
-    g.rotation.y=(1-u)*.18
+   const shrink=1.16-.16*phase(t,.04,.82)
+   plan.scale.setScalar(shrink)
+   plan.visible=t<1
+   outlineMat.opacity=.82*(1-phase(t,.87,1))
+   floors.forEach((floor,j)=>{
+    const start=1+j*.19,end=start+.18
+    const u=phase(t,start,end)
+    floor.visible=t>=start
+    floor.position.set(0,baseTop+j*pitch+.38*(1-u),0)
    })
-   roof.position.y=.87+.49*(1-phase(t,2.02,2.54))
-   cap.position.y=1+.54*(1-phase(t,2.35,2.8))
+   const u=phase(t,2.02,2.66)
+   roof.visible=t>=2
+   roof.position.set(0,baseTop+5*pitch+.47*(1-u),0)
   }
  }
+
  const m=add(bracket(),blue)
  const jaws=[-1,1].map(k=>{
   cyl(k*1.56,-.49,0,.12,.62,steel)
@@ -248,9 +293,9 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  r=context?new T.WebGLRenderer({canvas,context,antialias:false,alpha:true}):software(canvas)
  }catch{fail(true);return}
  onRenderer?.(!!r.isWebGLRenderer)
- r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1:1.15))
+ r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,id===3?1.6:innerWidth<700?1:1.15))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
- cam.position.set(3.5,id===5?4.8:2.75,id===5?5.5:6.2);cam.lookAt(0,0,0)
+ cam.position.set(id===3?3.4:3.5,id===5?4.8:id===3?2.6:2.75,id===5?5.5:id===3?6.6:6.2);cam.lookAt(0,0,0)
  const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
  const wheel=e=>{if(!e.ctrlKey)e.stopImmediatePropagation()}
  canvas.addEventListener('wheel',wheel,{capture:true,passive:true})
@@ -298,7 +343,7 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  useEffect(()=>switchMode.current?.(wire),[wire,id,shape])
  useEffect(()=>update.current?.(value),[value])
  if(failed)return fallback||<p>Enable WebGL for the 3D preview.</p>
- return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to turn · Pinch or Ctrl + scroll to zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
+ return <div className={id===3?"viewport buildingViewport":"viewport"}><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span><span className="desktopOrbitHint">Drag to turn · Ctrl + scroll to zoom</span><span className="mobileOrbitHint">Drag to rotate · Pinch to zoom</span></span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
 }
 export function Materials({select}){
  const [idx,set]=useState(0),m=materials[idx],el=useRef()

@@ -152,3 +152,16 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @keyframes afFinishTool{0%,9%{transform:translateX(0)}69%,90%{transform:translateX(145px)}100%{transform:translate(145px,-50px)}}
 @keyframes afFinishReveal{0%,9%{transform:scaleX(0)}69%,100%{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.afFinishTool{display:none}.afFinishReveal{animation:none;transform:none}}
+
+.mobileOrbitHint{display:none}
+@media(max-width:800px){
+ .desktopOrbitHint{display:none}
+ .mobileOrbitHint{display:inline}
+ .player .viewport>div{flex-wrap:nowrap;gap:8px;justify-content:space-between;padding:0 12px 10px}
+ .player .viewport>div>span{text-align:left;font-size:10px;line-height:1.35;max-width:62%}
+ .player .viewport button{flex:0 0 auto;font-size:11px;min-height:40px;padding:7px 10px}
+ .buildingViewport canvas{aspect-ratio:1.4}
+ .player .controls{padding:10px 12px;gap:5px}
+ .player .controls button{min-width:40px;min-height:42px}
+ .player .caption{min-height:80px;padding:4px 14px 16px}
+}
