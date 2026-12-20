@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useEffect,useState} from 'react'
 import slugs from './routes.json'
 import './motion.css'
+import {startFabrication} from './Fabrication'
 
 const clean=p=>p.replace(/\/$/,'')
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -9,12 +10,12 @@ function finishEntrance(){
  const el=document.getElementById('fabrication'),root=document.documentElement
  if(!el||el.dataset.active)return
  const logo=document.querySelector('header>a:first-child img'),badge=el.querySelector('.af-badge'),mold=el.querySelector('.af-mold')
- let timers=[],flight,closed=false
+ let timers=[],flight,closed=false,rendering
  const events=['pointerdown','keydown','wheel','resize']
  const skip=()=>dismiss()
  function dismiss(){
   if(closed)return;closed=true
-  timers.forEach(clearTimeout);clearTimeout(window.afPrintTimeout)
+  timers.forEach(clearTimeout);clearTimeout(window.afPrintTimeout);rendering?.dispose()
   for(const name of events)window.removeEventListener(name,skip)
   root.classList.remove('af-printing','af-word-ready');el.remove()
   window.dispatchEvent(new Event('afprintend'))
@@ -22,6 +23,7 @@ function finishEntrance(){
  if(!root.classList.contains('af-printing')||motion.matches||location.hash)return dismiss()
  if(!logo||!badge||!mold)return
  el.dataset.active='1'
+ el.afDismiss=dismiss
  for(const name of events)window.addEventListener(name,skip,{once:true,passive:true})
  async function begin(){
   try{await logo.decode()}catch{return dismiss()}
@@ -32,25 +34,27 @@ function finishEntrance(){
   // Match the exact source image crop: emblem = first 181px; wordmark = right 338px.
   Object.assign(mold.style,{left:b.left+b.width*193/531+'px',top:b.top+'px',width:b.width*338/531+'px',height:b.height+'px'})
   clearTimeout(window.afPrintTimeout)
-  window.afPrintTimeout=setTimeout(dismiss,4300)
+  window.afPrintTimeout=setTimeout(dismiss,5000)
+  rendering=startFabrication(el,logo)
   el.classList.add('af-running')
   timers.push(setTimeout(()=>{
    if(closed||!el.isConnected)return
    // The wordmark is revealed in-place, never translated.
    root.classList.add('af-word-ready');mold.style.visibility='hidden'
-  },2120))
+  },2420))
   timers.push(setTimeout(()=>{
    if(closed||!el.isConnected)return
    const target=logo.getBoundingClientRect(),m=badge.getBoundingClientRect()
    if(!target.width||!m.width)return dismiss()
    const final=badge.querySelector('.af-final-face')
    final.style.animation='none';final.style.opacity='1'
+   if(rendering){rendering.dispose();rendering=null;el.querySelector('.af-render').style.visibility='hidden'}
    badge.querySelector('.af-print-svg').style.visibility='hidden'
    const dx=target.left+target.height/2-m.left-m.width/2,dy=target.top+target.height/2-m.top-m.height/2
    for(const selector of ['.af-bed','.af-back'])el.querySelector(selector)?.animate([{opacity:1},{opacity:0}],{duration:520,fill:'forwards',easing:'ease-out'})
    flight=badge.animate([{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+target.height/m.width+')'}],{duration:760,easing:'cubic-bezier(.22,.78,.25,1)',fill:'forwards'})
    flight.finished.then(dismiss,dismiss)
-  },2200))
+  },2700))
  }
  begin()
 }
@@ -96,9 +100,7 @@ export function useRoute(d){
     e.preventDefault();history.pushState(null,'',url);const target=document.getElementById(url.hash.slice(1));const top=target?target.getBoundingClientRect().top+scrollY:0;window.scrollTo({top,behavior:!motion.matches&&Math.abs(top-scrollY)<innerHeight*1.4?'smooth':'instant'});return
    }
    e.preventDefault()
-   document.documentElement.classList.remove('af-printing','af-word-ready')
-   document.getElementById('fabrication')?.remove()
-   window.dispatchEvent(new Event('afprintend'))
+   const intro=document.getElementById('fabrication');if(intro?.afDismiss)intro.afDismiss();else{document.documentElement.classList.remove('af-printing','af-word-ready');intro?.remove();window.dispatchEvent(new Event('afprintend'))}
    pending.current=url
    history.pushState(null,'',url)
    change(next)

@@ -3,13 +3,17 @@
 html.af-printing #fabrication{display:block}
 html.af-printing header>a:first-child img{visibility:hidden}
 html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-path:inset(0 0 0 35.9%)}
-#fabrication .af-back{position:absolute;inset:var(--af-header) 0 0;background:radial-gradient(ellipse at 50% 46%,#28485b 0%,#142d40 42%,#091824 100%)}
+#fabrication .af-back{position:absolute;inset:var(--af-header) 0 0;background:radial-gradient(ellipse at 50% 46%,#32556a 0%,#152d40 42%,#081522 100%)}
 #fabrication .af-stage{position:absolute;inset:var(--af-header) 0 0;display:grid;place-items:center}
 #fabrication .af-bed{position:absolute;left:50%;top:50%;width:min(75vw,590px);height:min(55vw,370px);transform:translate(-50%,-42%) perspective(800px) rotateX(22deg);border:1px solid #63889b80;border-radius:9px;background:repeating-linear-gradient(0deg,transparent 0 17px,#87b0c61b 17px 18px),repeating-linear-gradient(90deg,transparent 0 17px,#87b0c61b 17px 18px),linear-gradient(145deg,#213c4c,#0e2231);box-shadow:0 8px 0 #081622,0 20px 60px #0007,inset 0 0 30px #040d1770}
 #fabrication .af-bed:before,#fabrication .af-bed:after{content:"";position:absolute;inset:9px;border:1px dashed #769aad38;border-radius:4px}
 #fabrication .af-bed:after{inset:15px;border-style:solid;border-color:#6c94a411}
 #fabrication .af-badge{position:relative;width:clamp(112px,27vw,265px);aspect-ratio:1;isolation:isolate;will-change:transform}
 #fabrication .af-print-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#fabrication .af-render{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:1}
+#fabrication.af-3d-active .af-render{display:block}
+#fabrication.af-3d-active .af-print-svg,#fabrication.af-3d-active .af-bed,#fabrication.af-3d-active .af-die,#fabrication.af-3d-active .af-ram,#fabrication.af-3d-active .af-flow{visibility:hidden}
+#fabrication.af-3d-active .af-badge{z-index:2}
 #fabrication .af-final-face{position:absolute;inset:0;background:url(/logo.jpg) left center / 293.37016575% 100% no-repeat;clip-path:circle(44.3% at 48.6% 49.2%);opacity:0}
 #fabrication .af-deposit{clip-path:inset(100% 0 0)}
 #fabrication .af-left{transform:translate(-90px,19px)}
@@ -18,10 +22,11 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 #fabrication.af-running .af-base{animation:afDeposit .88s cubic-bezier(.38,.08,.25,1) .12s both}
 #fabrication.af-running .af-cyan-left{animation:afDeposit .57s linear .53s both}
 #fabrication.af-running .af-cyan-right{animation:afDeposit .66s linear .75s both}
-#fabrication.af-running .af-left{animation:afAssembleLeft .62s cubic-bezier(.25,.75,.18,1) 1.42s both}
-#fabrication.af-running .af-right{animation:afAssembleRight .58s cubic-bezier(.25,.75,.18,1) 1.48s both}
+#fabrication.af-running .af-left{animation:afAssembleLeft .62s cubic-bezier(.25,.75,.18,1) 1.70s both}
+#fabrication.af-running .af-right{animation:afAssembleRight .58s cubic-bezier(.25,.75,.18,1) 1.77s both}
 #fabrication.af-running .af-head{animation:afTool 1.48s linear .05s both}
-#fabrication.af-running .af-final-face{animation:afExactFace .13s ease-out 2.05s both}
+#fabrication.af-running .af-final-face{animation:afExactFace .18s ease-out 2.43s both}
+#fabrication.af-3d-active.af-running .af-final-face{animation:afExactFace .18s ease-out 2.5s both}
 @keyframes afDeposit{to{clip-path:inset(0)}}
 @keyframes afAssembleLeft{0%{transform:translate(-90px,19px)}28%{transform:translate(-76px,2px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
 @keyframes afAssembleRight{0%{transform:translate(98px,-12px)}28%{transform:translate(80px,-27px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
@@ -40,8 +45,8 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 #fabrication .af-ram:before{content:"";position:absolute;right:100%;top:28%;height:44%;width:32%;background:linear-gradient(#0ec8f1,#00769d);box-shadow:0 0 5px #00b8e3;transform-origin:right;transform:scaleX(0)}
 #fabrication .af-flow{position:absolute;z-index:3;left:-6%;right:-6%;top:49%;height:1px;background:linear-gradient(90deg,transparent,#00c8f2,#62e9ff,transparent);box-shadow:0 0 6px #00b8f7;opacity:0;transform-origin:right}
 #fabrication.af-running .af-mold{opacity:1}
-#fabrication.af-running .af-die-top{animation:afMoldTop 2.12s cubic-bezier(.35,.1,.22,1) both}
-#fabrication.af-running .af-die-bottom{animation:afMoldBottom 2.12s cubic-bezier(.35,.1,.22,1) both}
+#fabrication.af-running .af-die-top{animation:afMoldTop 2.42s cubic-bezier(.35,.1,.22,1) both}
+#fabrication.af-running .af-die-bottom{animation:afMoldBottom 2.42s cubic-bezier(.35,.1,.22,1) both}
 #fabrication.af-running .af-ram{animation:afRam 1.32s ease-in-out .34s both}
 #fabrication.af-running .af-ram:before{animation:afFeed .64s ease-in-out .65s both}
 #fabrication.af-running .af-flow{animation:afFlow .74s linear .67s both}
@@ -58,10 +63,11 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 <script>
 if(location.pathname==='/'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  document.documentElement.classList.add('af-printing')
- window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing','af-word-ready');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},4700)
+ window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing','af-word-ready');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},5800)
 }
 </script>
 <div class="af-back"></div>
+<canvas class="af-render" aria-hidden="true"></canvas>
 <div class="af-stage">
  <div class="af-bed"></div>
  <div class="af-badge">
