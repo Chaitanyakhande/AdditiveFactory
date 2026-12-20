@@ -48,7 +48,18 @@ return <svg viewBox="0 0 360 200" aria-hidden="true"><g stroke="#416077" strokeW
 export function Player({id}){
 const [play,setPlay]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),[t,setT]=useState(0),ref=useRef(),[visible,show]=useState(false)
 useEffect(()=>{let o=new IntersectionObserver(([e])=>show(e.isIntersecting));o.observe(ref.current);return()=>o.disconnect()},[])
-useEffect(()=>{if(!play||!visible)return;let timer=setInterval(()=>setT(v=>(v+.0125)%3),40);return()=>clearInterval(timer)},[play,visible])
+useEffect(()=>{if(!play||!visible)return;let frame,last
+ const interval=1000/75
+ function tick(now){
+  if(last&&!document.hidden&&now-last>=interval){
+   const elapsed=Math.min(65,now-last)
+   setT(v=>(v+elapsed/3200)%3)
+   last=now
+  }else if(!last)last=now
+  frame=requestAnimationFrame(tick)
+ }
+ frame=requestAnimationFrame(tick)
+ return()=>cancelAnimationFrame(frame)},[play,visible])
 let step=Math.floor(t)
 return <div ref={ref} className="player">{id<5?<Viewer id={id} value={t} fallback={<Diagram id={id} t={t}/>}/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={()=>setPlay(!play)}>{play?'Ⅱ Pause':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);setT(i+.78)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
 }

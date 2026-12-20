@@ -1,3 +1,4 @@
+import {useVisible} from './Motion'
 import React,{useState,useRef,useEffect} from 'react'
 const labels=['Layer height','Copies per pour','Scan position','Scale','Choose a step']
 const ticks=[['0.1 mm','0.2 mm','0.3 mm'],['1 copy','2 copies'],[],['1:50','1:100','1:200'],['Place the part','Line it up','Hold it still']]
@@ -23,15 +24,25 @@ function Scene({id,k,q,playing}){
 function Lab({id,d}){
  const n=id+1,[k,set]=useState([1,0,56,1,0][id]),[qty,Q]=useState(24),[playing,play]=useState(false),[option,O]=useState(0)
  const [title,copy]=parts(d['experiment'+n]),opts=['A','B','C'].map(c=>parts(d['option'+c+n]))
- useEffect(()=>{if(!playing||id<2)return;const t=setInterval(()=>{if(id===2)set(x=>x>=100?0:x+1);if(id>2)set(x=>(x+1)%3)},id===2?55:2100);return()=>clearInterval(t)},[playing,id])
+ const el=useRef(),visible=useVisible(el)
+ useEffect(()=>{
+  if(!playing||!visible||id<2)return
+  if(id>2){const timer=setInterval(()=>set(x=>(x+1)%3),2100);return()=>clearInterval(timer)}
+  let last,frame
+  function tick(now){
+   if(last){const dt=Math.min(65,now-last);set(x=>(x+dt/55)%100)}
+   last=now;frame=requestAnimationFrame(tick)
+  }
+  frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)
+ },[playing,id,visible])
  const valid=Number.isInteger(+qty)&&qty>=10&&qty<=200
- const value=[([120,60,40][k]+' layers'),valid?Math.ceil(qty/(k+1))+' pours':'Enter 10–200 parts',k+'% scanned',['600 × 360 × 480 mm','300 × 180 × 240 mm','150 × 90 × 120 mm'][k],['3 supports','2 side contacts + 1 stop','Position held'][k]][id]
- return <><section className="lab" id="lab"><div><small>TRY IT / 0{n}</small><h2>{title}</h2><p>{copy}</p>
+ const value=[([120,60,40][k]+' layers'),valid?Math.ceil(qty/(k+1))+' pours':'Enter 10–200 parts',Math.round(k)+'% scanned',['600 × 360 × 480 mm','300 × 180 × 240 mm','150 × 90 × 120 mm'][k],['3 supports','2 side contacts + 1 stop','Position held'][k]][id]
+ return <><section ref={el} className="lab" id="lab"><div><small>TRY IT / 0{n}</small><h2>{title}</h2><p>{copy}</p>
  {id===1&&<label>Order quantity<input type="number" min="10" max="200" value={qty} onChange={e=>Q(e.target.value)}/></label>}
  <b>{labels[id]}</b>
  {id===2?<input aria-label="Scan position" type="range" min="0" max="100" value={k} onChange={e=>{play(false);set(+e.target.value)}}/>:<div className="labPills">{ticks[id].map((name,j)=><button key={name} aria-pressed={j===k} onClick={()=>{play(false);set(j)}}>{name}</button>)}</div>}
  <p className="labNote">This is an example. We’ll check the details of your own project with you.</p></div>
- <div className="stage"><Scene id={id} k={k} q={qty} playing={playing}/><div><strong>{value}</strong><button onClick={()=>play(!playing)}>{playing?'Ⅱ Pause':'▷ Play'}</button></div></div></section>
+ <div className="stage"><Scene id={id} k={k} q={qty} playing={playing&&visible}/><div><strong>{value}</strong><button onClick={()=>play(!playing)}>{playing?'Ⅱ Pause':'▷ Play'}</button></div></div></section>
  <section className="decisions"><small>CHOOSE AN EXAMPLE</small><h2>{d['focus'+n]}</h2><div className="labPills">{opts.map(([name],i)=><button key={i} aria-pressed={i===option} onClick={()=>O(i)}>{name}</button>)}</div><p key={option} aria-live="polite">{opts[option][1]}</p></section></>
 }
 export default function DeepDive({id,d}){

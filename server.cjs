@@ -19,7 +19,7 @@ const route=require('./routes.json').find(slug=>path==='/services/'+slug||path==
 if(route){r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return r.end(fs.readFileSync('public/services/'+route+'/index.html'))}
 const post=q.method==='POST'
 if(!path.startsWith('/api/')){
-let name=['/','/admin','/admin/','/gallery','/gallery/'].includes(path)?'index.html':path.slice(1)
+let name=['/','/gallery','/gallery/'].includes(path)?'home.html':['/admin','/admin/'].includes(path)?'index.html':path.slice(1)
 let mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',woff2:'font/woff2',woff:'font/woff'}[name.split('.').pop()]
 if(!mime||!/^[-\w]+\.\w+$/.test(name)||!fs.existsSync('public/'+name))return send({},404)
 return send(fs.readFileSync('public/'+name),200,mime)}

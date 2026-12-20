@@ -1,3 +1,4 @@
+import {finishEntrance} from './Motion'
 import React,{useState,useEffect} from 'react'
 
 export function localMedia(items){
@@ -191,11 +192,18 @@ function Details({p,site,close}){
  <button className="cta" onClick={quote}>Request a similar project ↗</button></div></div>
  </dialog>
 }
+let recent,expires=0
 export function Gallery({api,page,site}){
  const full=/^\/gallery\/?$/.test(location.pathname)
- const [items,set]=useState(),[filter,select]=useState(null),[active,open]=useState()
+ const [items,set]=useState(()=>Date.now()<expires?recent:undefined),[filter,select]=useState(null),[active,open]=useState()
  const root=useRef()
- useEffect(()=>{api('media').then(list=>set(list.filter(published))).catch(()=>set(false))},[])
+ useEffect(()=>{
+  if(items)return
+  let active=true
+  api('media').then(list=>{recent=list.filter(published);expires=Date.now()+30000;if(active)set(recent)}).catch(()=>{if(active)set(false)})
+  return()=>{active=false}
+ },[])
+ useEffect(()=>{if(full&&items!==undefined)finishEntrance()},[full,items])
  useEffect(()=>{
   if(!root.current)return
   const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('arrived')}))

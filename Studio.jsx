@@ -1,3 +1,4 @@
+import {useVisible} from './Motion'
 import {software} from './Software'
 import React,{useState,useEffect,useRef} from 'react'
 import * as T from 'three'
@@ -150,7 +151,7 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer
  r=context?new T.WebGLRenderer({canvas,context,antialias:true,alpha:true}):software(canvas)
  }catch{fail(true);return}
  onRenderer?.(!!r.isWebGLRenderer)
- r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.6))
+ r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.5))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
  cam.position.set(3.5,id===5?4.8:2.75,id===5?4.2:6.2);cam.lookAt(0,0,0)
  const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
@@ -198,8 +199,11 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer
  return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to turn · Pinch or scroll to zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
 }
 export function Materials({select}){
- const [idx,set]=useState(0),m=materials[idx]
- return <section id="materials"><small>MATERIAL EXPLORER</small><h2>Which material suits your idea?</h2><p>Choose a material to see what it’s useful for. If you’re unsure, tell us what the part needs to do and we’ll help you decide.</p><div className="samples"><Viewer id={5} value={idx}/><div><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">The colours are examples. Ask us which colours and finishes are available.</p></div></div></section>
+ const [idx,set]=useState(0),m=materials[idx],el=useRef()
+ const visible=useVisible(el,'300px')
+ const [loaded,mark]=useState(false)
+ useEffect(()=>{if(visible)mark(true)},[visible])
+ return <section ref={el} id="materials"><small>MATERIAL EXPLORER</small><h2>Which material suits your idea?</h2><p>Choose a material to see what it’s useful for. If you’re unsure, tell us what the part needs to do and we’ll help you decide.</p><div className="samples">{loaded?<Viewer id={5} value={idx}/>:<div style={{aspectRatio:1.5}}/>}<div><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">The colours are examples. Ask us which colours and finishes are available.</p></div></div></section>
 }
 export function parseModel(buffer,name){
  let obj

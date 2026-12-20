@@ -4,14 +4,20 @@ const d = require('./catalogue.json')
 const escape = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
 const fallback = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Additive Factory | Additive Manufacturing</title><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/app.js"></script></html>'
 const base = fs.existsSync('public/index.html') ? fs.readFileSync('public/index.html','utf8') : fallback
-const template = process.env.CMS_ADMIN_PASSWORD && process.env.BLOB_READ_WRITE_TOKEN
- ? base.replace('<script src="/app.js">','<script>window.sharedCMS=true</script><script src="/app.js">') : base
+const intro=fs.readFileSync('entrance.html','utf8')
+const markup=(shared,admin=false)=>base
+ .replace('<title>',shared&&!admin?'<link rel="preload" href="/api/cms?op=site" as="fetch" crossorigin><title>':'<title>')
+ .replace('<link rel="stylesheet"','<link rel="preload" href="/app.js" as="script"><link rel="stylesheet"')
+ .replace('<div id="root">',(admin?'':intro)+'<div id="root">')
+ .replace('<script src="/app.js">',(shared?'<script>window.sharedCMS=true</script>':'')+'<script defer src="/app.js">')
 for (const dir of ['dist','public']) {
+  const shared=!!(dir==='dist'&&process.env.CMS_ADMIN_PASSWORD&&process.env.BLOB_READ_WRITE_TOKEN)
+  const template=markup(shared)
+  fs.writeFileSync(dir+(dir==='dist'?'/index.html':'/home.html'),template)
   fs.mkdirSync(dir+'/admin',{recursive:true})
   fs.mkdirSync(dir+'/gallery',{recursive:true})
   fs.writeFileSync(dir+'/gallery/index.html',template.replace(/<title>.*?<\/title>/,'<title>Our work | Additive Factory</title>'))
-  if (dir==='dist' || !fs.existsSync('public/index.html')) fs.writeFileSync(dir+'/index.html',template)
-  fs.writeFileSync(dir+'/admin/index.html',template)
+  fs.writeFileSync(dir+'/admin/index.html',markup(shared,true))
   slugs.forEach((slug,i)=>{
     const folder=dir+'/services/'+slug
     fs.mkdirSync(folder,{recursive:true})

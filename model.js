@@ -4,7 +4,7 @@ let renderer
 try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})}catch{canvas.className='fallback';return}
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
 cam.position.z=11.2
-let g=new T.TorusKnotGeometry(1.26,.56,420,64,2,3)
+let g=new T.TorusKnotGeometry(1.26,.56,288,44,2,3)
 g.center()
 const mat=new T.ShaderMaterial({uniforms:{phase:{value:0},wire:{value:mode}},vertexShader:`
 varying vec3 N,P; varying vec2 U;
@@ -31,20 +31,28 @@ c=mix(c,vec3(.58,1.,1.),1.-smoothstep(.009,.009+max(.012,fwidth(P.y)),d));
 gl_FragColor=vec4(c,1.);}
 `})
 const mesh=new T.Mesh(g,mat);scene.add(mesh)
+let targetScroll=scrollY,offset=scrollY,slow=0,quality=1
 let x=.33,y=-.25,drag,frame
 const media=matchMedia('(prefers-reduced-motion: reduce)')
 let reduced=media.matches,visible=true,last=0,phase=0,rx=x,ry=y
-function draw(now){
+function draw(now=performance.now()){
  frame=0
  if(!visible||document.hidden)return
  const dt=last?Math.min(.06,(now-last)/1000):0
+ if(last&&!reduced){
+  slow=dt>.026?slow+1:Math.max(0,slow-1)
+  if(slow>=12&&quality>.74){
+   quality*=.85;slow=0;fit()
+  }
+ }
  last=now
  if(!reduced&&!drag)phase=(phase+dt*Math.PI/5)% (2*Math.PI)
  const ease=reduced?1:1-Math.exp(-dt*10)
  rx+=(x-rx)*ease;ry+=(y-ry)*ease
+ offset+=(targetScroll-offset)*ease
  mat.uniforms.phase.value=phase
  mesh.position.y=.083*Math.sin(phase*2)
- mesh.rotation.set(rx+(reduced?0:scrollY*.0015)+.34*Math.sin(phase),ry+.47*Math.sin(phase*2),-.32+.21*Math.sin(phase))
+ mesh.rotation.set(rx+(reduced?0:offset*.0015)+.34*Math.sin(phase),ry+.47*Math.sin(phase*2),-.32+.21*Math.sin(phase))
  renderer.render(scene,cam)
  if(!reduced)schedule()
 }
@@ -55,7 +63,13 @@ function wake(){last=0;schedule()}
 function motion(){reduced=media.matches;wake()}
 media.addEventListener('change',motion)
 document.addEventListener('visibilitychange',wake)
-const resize=new ResizeObserver(()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(canvas.clientWidth,canvas.clientWidth,false);schedule()})
+function fit(){
+ const size=canvas.clientWidth
+ if(!size)return
+ const pixels=Math.round(Math.min(size*devicePixelRatio,size*1.5,960)*quality)
+ renderer.setSize(pixels,pixels,false)
+}
+const resize=new ResizeObserver(()=>{fit();schedule()})
 resize.observe(canvas)
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,x,y];canvas.setPointerCapture(e.pointerId)}
 canvas.onpointerup=canvas.onpointercancel=()=>drag=null
@@ -64,7 +78,7 @@ if(drag){y=drag[3]+(e.clientX-drag[0])*.012;x=drag[2]+(e.clientY-drag[1])*.009}
 else if(!reduced&&e.pointerType==='mouse'){x=.33+(e.offsetY/canvas.clientHeight-.5)*.55;y=-.25+(e.offsetX/canvas.clientWidth-.5)*.85}
 schedule()}
 canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;x+=e.key==='ArrowUp'?-.2:e.key==='ArrowDown'?.2:0;draw()}}
-function scroll(){if(!reduced&&scrollY<innerHeight*1.4)schedule()}
-window.addEventListener('scroll',scroll)
-return ()=>{observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();window.removeEventListener('scroll',scroll);cancelAnimationFrame(frame);g.dispose();mat.dispose();renderer.dispose()}
+function scroll(){targetScroll=scrollY;if(!reduced&&scrollY<innerHeight*1.4)schedule()}
+window.addEventListener('scroll',scroll,{passive:true})
+return {setMode(next){mat.uniforms.wire.value=next;schedule()},dispose(){observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();window.removeEventListener('scroll',scroll);cancelAnimationFrame(frame);g.dispose();mat.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }

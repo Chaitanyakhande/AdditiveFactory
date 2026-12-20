@@ -2,7 +2,6 @@ import DeepDive from './Lab'
 import React from 'react'
 import {Player} from './Guide'
 import slugs from './routes.json'
-export const current=slugs.findIndex(s=>location.pathname.replace(/\/$/,'')==='/services/'+s)
 export default function Service({d,id}){
  const n=id+1
  return <>
