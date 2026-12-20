@@ -7,10 +7,10 @@ import {STLLoader} from 'three/addons/loaders/STLLoader.js'
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
 
 const materials=[
- ['Nylon','SLS','Functional prototypes','Try a clip, hinge or mounting bracket. The powder supports overhangs as the part builds. Expect a fine, grainy surface.',0xe7e4d9,.93],
- ['Resin','SLA / DLP','Fine surface detail','Check embossed lettering, small features and cosmetic surfaces on a presentation model.',0x27bde6,.18],
- ['ABS','FDM','Full-size fit checks','Check the size and mounting points of a housing before tooling. Layer lines can remain visible.',0x536277,.62],
- ['Polyurethane','Vacuum casting','Short production runs','Reproduce a master pattern in a silicone mould for a series of housings or display samples.',0xff9856,.34]
+ ['Nylon','SLS','For clips and hinges','Nylon is a plastic that can bend a little. Try it for a clip you need to open and close. A laser joins nylon powder to make the part, leaving a slightly grainy surface.',0xe7e4d9,.93],
+ ['Resin','SLA / DLP','For tiny details','Resin starts as a liquid. Light hardens it into a shape that can show tiny letters and fine edges, useful for a miniature building or a display sample.',0x27bde6,.18],
+ ['ABS','FDM','For a full-size test piece','ABS is a rigid plastic. Try it for a device case to check whether the lid closes and the screws line up. You may see thin lines from the printing process.',0x536277,.62],
+ ['Polyurethane','Vacuum casting','For matching copies','Polyurethane is a plastic we pour into a mould. Depending on the type, the copy can feel firm like a case or flexible like a grip.',0xff9856,.34]
 ]
 const blue=0x09b8f7,steel=0x9bb5c9,ink=0x284768
 function bracket(){
@@ -195,11 +195,11 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer
  useEffect(()=>switchMode.current?.(wire),[wire,id,shape])
  useEffect(()=>update.current?.(value),[value])
  if(failed)return fallback||<p>Enable WebGL for the 3D preview.</p>
- return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to rotate · Zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
+ return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to turn · Pinch or scroll to zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
 }
 export function Materials({select}){
  const [idx,set]=useState(0),m=materials[idx]
- return <section id="materials"><small>MATERIAL EXPLORER</small><h2>Find the right finish</h2><div className="samples"><Viewer id={5} value={idx}/><div><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">Illustrative finishes. Confirm grade, colour and availability with the team.</p></div></div></section>
+ return <section id="materials"><small>MATERIAL EXPLORER</small><h2>Which material suits your idea?</h2><p>Choose a material to see what it’s useful for. If you’re unsure, tell us what the part needs to do and we’ll help you decide.</p><div className="samples"><Viewer id={5} value={idx}/><div><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">The colours are examples. Ask us which colours and finishes are available.</p></div></div></section>
 }
 export function parseModel(buffer,name){
  let obj
@@ -238,10 +238,10 @@ async function load(e){
  const result=await readModel(file)
  if(token===seq.current)setModel({...result,file})
  }catch(err){if(token===seq.current)setModel({error:true,reason:err instanceof RangeError?err.message:"No readable mesh found. Re-export the model as a binary STL or OBJ with faces."})}}
-return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>Quantity<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>
-<label>Model file (optional)<input type="file" ref={input} accept=".stl,.obj" onChange={load}/></label>
-<p className="fine">Binary STL up to 50 MB · ASCII STL or OBJ up to 8 MB · 1,050,000 triangles maximum. {demo?'Saving the demo keeps a copy in this browser. Use test files only.':'Your file is sent with the enquiry when you submit.'}</p>
-{model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">{model.reason}</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>{model.triangles.toLocaleString("en-US")} triangles · Bounds · {model.dimensions}</p><label>File units<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
+return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>How many pieces?<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>
+<label>3D design file (optional)<input type="file" ref={input} accept=".stl,.obj" onChange={load}/></label>
+<p className="fine">No file yet? Skip this step. If you have a 3D design, you can preview it here. {demo?'Saving the demo keeps a copy in this browser. Use test files only.':'Your file is sent with the enquiry when you submit.'}</p><details className="fileHelp"><summary>Which files can I use?</summary><p>We can preview STL and OBJ files. Binary STL files can be up to 50 MB. Text (ASCII) STL and OBJ files can be up to 8 MB. The preview supports up to 1,050,000 triangles, the small shapes that form the surface.</p></details>
+{model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">{model.reason}</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>{model.triangles.toLocaleString("en-US")} triangles · Overall size · {model.dimensions}</p><label>Which unit did you use for the design?<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
 export async function quoteData(form,model,demo){
  const data=Object.fromEntries(new FormData(form))
  if(demo&&model?.file)data.localFile=model.file

@@ -14,6 +14,7 @@ import '@fontsource/montserrat/latin-700.css'
 import '@fontsource/roboto-mono/latin-400.css'
 import './style.css'
 import seed from './catalogue.json'
+import siteCopy from './siteCopy.cjs'
 const shared=!!window.sharedCMS
 async function remote(path,data,key){
  const r=await fetch('/api/cms?op='+path,data?{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)}:{})
@@ -36,7 +37,7 @@ async function api(path,data,key){
 if(path==='manage')return localMedia()
 if(path==='media')return localMedia(data)
 const saved=JSON.parse(localStorage.getItem('af-demo')||'null')||{site:seed,messages:[]}
-saved.site={...seed,...saved.site}
+saved.site=siteCopy(saved.site)
 if(path==='lead'){
  const lead=saved.messages.find(m=>m.id===data.id)
  if(!lead)throw Error('Refresh the inbox and try again.')
@@ -70,12 +71,12 @@ const logo=<a href="/"><img src="/logo.jpg" alt="Additive Factory"/></a>
 function Model(){
 const ref=useRef(),[mode,set]=state(0)
 effect(()=>mount(ref.current,mode),[mode])
-return <aside><canvas tabIndex="0" aria-label="3D knot. Drag or use arrow keys to rotate." ref={ref}/><div className="tools"><small>↔ DRAG TO ROTATE</small><button onClick={()=>set(1-mode)}>{mode?'Solid':'Wireframe'} ◇</button></div></aside>}
+return <aside><canvas tabIndex="0" aria-label="3D knot. Drag or use arrow keys to rotate." ref={ref}/><div className="tools"><small>↔ DRAG TO TURN</small><button onClick={()=>set(1-mode)}>{mode?'Solid':'Show lines'} ◇</button></div></aside>}
 function Contact({d,material,select}){
 const [model,setModel]=state(null)
 const [msg,set]=state('')
 return <form onSubmit={async e=>{e.preventDefault();let f=e.target;set('Sending…');try{await api('contact',await quoteData(f,model,true));f.reset();setModel(null);select('Help me choose');set('Demo enquiry saved to this browser only.')}catch(err){set(err.message)}}}>
-<p>Demo only. Enquiries and attachments stay on this device in this browser. Nothing is sent to Additive Factory.</p><label>Service<select name="service" defaultValue={current>=0?d["service"+(current+1)]:"Help me choose"}><option>Help me choose</option>{[1,2,3,4,5].map(i=><option key={i}>{d['service'+i]}</option>)}<option>Post-processing & finishing</option><option>Multiple services</option></select></label><QuoteFields material={material} select={select} model={model} setModel={setModel} demo={true}/><label>Email<input type="email" required name="email" placeholder="you@company.com"/></label><label>Project details<textarea required name="message" maxLength="3000" placeholder="What are you making? Include dimensions, quantity and timing if known."/></label><button className="cta" disabled={model?.error||model?.loading||msg==='Sending…'}>Save demo enquiry</button><p role="status">{msg}</p></form>}
+<p>This form is a demo. It saves your details in this browser only. For a real quote, use the email, phone or WhatsApp link on this page.</p><label>Which service do you need?<select name="service" defaultValue={current>=0?d["service"+(current+1)]:"Help me choose"}><option>Help me choose</option>{[1,2,3,4,5].map(i=><option key={i} value={d['service'+i]}>{d['service'+i]} — {d['need'+i]}</option>)}<option>Smoothing, colouring or assembly</option><option>Multiple services</option></select></label><QuoteFields material={material} select={select} model={model} setModel={setModel} demo={true}/><label>Email<input type="email" required name="email" placeholder="you@company.com"/></label><label>What would you like to make?<textarea required name="message" maxLength="3000" placeholder="For example, I need 15 tree ornaments about 7 cm tall by 20 December. They should be light enough to hang on a branch."/></label><button className="cta" disabled={model?.error||model?.loading||msg==='Sending…'}>Save demo enquiry</button><p role="status">{msg}</p></form>}
 function Site(){
 const [material,select]=state('Help me choose')
 const [d,set]=state(),[open,toggle]=state(false)
@@ -85,10 +86,10 @@ effect(()=>{if(!d)return
  const anchor=document.getElementById(location.hash.slice(1));if(anchor)requestAnimationFrame(()=>anchor.scrollIntoView({behavior:'instant'}))
  },[d])
 if(!d)return d===false?'Unable to load website. Please reload.':logo
-return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Infrastructure</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
-<main>{/^\/gallery\/?$/.test(location.pathname)?null:current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>ADDITIVE MANUFACTURING</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Explore services ↓</a></article><Model/></div>
-<Facility d={d}/><section id="services"><small>01 / SERVICES</small><h2>What we do</h2><Guide d={d}/></section>
-<Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>Industries we serve</h2><Guide d={d} industry/></section>
-<section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From CAD to delivery</h3><p>{d.workflow}</p></section>
-</>}<Gallery site={d} api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
+return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Workshop</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
+<main>{/^\/gallery\/?$/.test(location.pathname)?null:current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>3D PRINTING & CUSTOM PARTS · MUMBAI</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Find the right service ↓</a></article><Model/></div>
+<section id="services"><small>01 / SERVICES</small><h2>What do you need?</h2><p>Choose the closest example to see how it works. If you’re unsure, <a className="helpLink" href="#contact">describe your idea</a> and we’ll help you choose.</p><Guide d={d}/></section>
+<Facility d={d}/><Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>What people make</h2><p>Choose an industry to see an example, from a toy car with moving wheels to a model of a room.</p><Guide d={d} industry/></section>
+<section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From your first message to delivery</h3><p>{d.workflow}</p></section>
+</>}<Gallery site={d} api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>Tell us what you want to make, how big it should be and how many you need. A rough description is enough to start. You can leave the service and material set to “Help me choose”.</p><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)

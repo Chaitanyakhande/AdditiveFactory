@@ -1,3 +1,4 @@
+const siteCopy=require('../siteCopy.cjs')
 const mesh=require('../preview.cjs')
 const {get,put,del}=require('@vercel/blob')
 const {createHash,timingSafeEqual}=require('node:crypto')
@@ -23,7 +24,7 @@ module.exports=async function handler(req,res){
  if(!secret||!process.env.BLOB_READ_WRITE_TOKEN)return fail(503)
  try{
   if(req.method==='GET'){
-   if(op==='site')return res.json({...seed,...await read('site',{})})
+   if(op==='site')return res.json(siteCopy(await read('site',{})))
    if(!['media','image','part','preview'].includes(op))return fail(404)
    const list=visible(await read('media',[]))
    if(op==='media')return res.json(list.map(mesh.describe))
@@ -65,7 +66,7 @@ module.exports=async function handler(req,res){
   if(!timingSafeEqual(hash(req.headers.authorization||''),hash('Bearer '+secret)))return fail(403)
   if(!req.headers['content-type']?.startsWith('application/json'))return fail(400)
   const b=req.body
-  if(op==='admin')return res.json({...seed,...await read('site',{})})
+  if(op==='admin')return res.json(siteCopy(await read('site',{})))
   if(op==='save'){
    const site={}
    for(const k of Object.keys(seed)){

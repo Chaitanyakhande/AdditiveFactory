@@ -162,7 +162,7 @@ function ModelView({project}){
  if(!model)return <p role="status">{model===false?'Preview unavailable. Select a photo below.':progress}</p>
  const modes=webgl&&model.obj.children.some(m=>m.userData.lineView)?[[false,'Solid'],['grid','Grid'],[true,'Mesh']]:[[false,'Solid'],[true,'Mesh']]
  return <div className="scanModel"><Viewer id={6} value={0} shape={model.obj} wire={wire} onRenderer={renderer} scan/>
- <div className="viewModes" role="group" aria-label="Model display">{modes.map(([mode,label])=><button key={label} aria-pressed={wire===mode} onClick={()=>toggle(mode)}>{label}</button>)}</div></div>
+ <div className="viewModes" role="group" aria-label="Model display">{modes.map(([mode,label])=><button key={label} aria-pressed={wire===mode} onClick={()=>toggle(mode)}>{label}</button>)}</div><span className="modeHint">{wire===false?'Solid shows the outside of the part.':wire==='grid'?'Grid lines help you follow the curves.':'Mesh shows the triangles that form the preview.'}</span></div>
 }
 function Details({p,site,close}){
  const ref=useRef(),start=useRef(),[index,show]=useState(0)
@@ -210,7 +210,7 @@ export function Gallery({api,page,site}){
  <small>PROJECT GALLERY</small><div className="workTitle"><Title>{full?'Our work':'Built at Additive Factory'}<em>.</em></Title>
  {!full&&<a href="/gallery/">View all projects ↗</a>}</div>
  {page<0&&pool.some(p=>p.page>=0)&&<div className="workFilters">{[null,...new Set(pool.map(p=>p.page))].map(i=><button key={String(i)} aria-pressed={filter===i} onClick={()=>select(i)}>{i===null?'All':i===-1?'General':site['service'+(i+1)]}</button>)}</div>}
- <div className="mosaic" key={String(filter)}>{list.map((p,i)=><button key={i} className="tile" style={{'--delay':(i%6)*60+'ms'}} onClick={()=>open(p)}>
+ <p>Open a project to see how it was made. Look for the 3D label to turn a model and see it from different angles.</p><div className="mosaic" key={String(filter)}>{list.map((p,i)=><button key={i} className="tile" style={{'--delay':(i%6)*60+'ms'}} onClick={()=>open(p)}>
  <img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/>
  <span className="tileIndex">{String(i+1).padStart(2,'0')}{p.parts?.length?' / 3D':''}</span>
  <span className="tileText"><span>{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span><span className="launch" aria-hidden="true">↗</span>

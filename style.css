@@ -119,3 +119,13 @@ input[type=file]{margin-bottom:5px;min-width:0;font-size:14px}
 @media(max-width:860px){.lab{grid-template-columns:100%}.lab,.decisions,.routeSteps{padding:48px 6vw}.tryLab{margin-left:0;display:block}.stage>div{font-size:13px;padding:12px}.stage button,.labPills button{padding:10px 14px;font-size:13px}}
 @media(max-width:570px){.routeSteps>div{grid-template-columns:100%}.lab p,.decisions p{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.labArt .moving,.labArt .building{transition:none}}
+#services .serviceGoal{font-size:inherit;line-height:1.32;min-width:0}
+#services .serviceGoal>span{display:block;font-size:clamp(14px,1.1vw,18px);margin-top:6px;color:#35607a;font-weight:700}
+.helpLink{text-decoration:underline;text-underline-offset:3px;color:#00658a}
+#contact .fileHelp{margin:0 0 18px;border-color:#486071}
+#contact .fileHelp summary,#contact .fileHelp p{font-size:14px;line-height:1.6}
+#contact select{max-width:100%;text-overflow:ellipsis}
+#contact form,#contact label,.qfields>*{min-width:0}
+.viewport>div span{white-space:normal;text-align:center;line-height:1.4}
+.modeHint{font-size:13px;line-height:1.5;color:#bee7ff;text-align:center;margin-top:12px}
+@media(max-width:480px){#services .row{font-size:17px}.hero h1{font-size:clamp(41px,11vw,56px)}}

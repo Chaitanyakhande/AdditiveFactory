@@ -23,7 +23,7 @@ let name=['/','/admin','/admin/','/gallery','/gallery/'].includes(path)?'index.h
 let mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',woff2:'font/woff2',woff:'font/woff'}[name.split('.').pop()]
 if(!mime||!/^[-\w]+\.\w+$/.test(name)||!fs.existsSync('public/'+name))return send({},404)
 return send(fs.readFileSync('public/'+name),200,mime)}
-const read=()=>({...seed,...JSON.parse(db.prepare('SELECT data FROM content WHERE id=1').get()?.data||JSON.stringify(seed))})
+const read=()=>require('./siteCopy.cjs')(JSON.parse(db.prepare('SELECT data FROM content WHERE id=1').get()?.data||'{}'))
 if(path==='/api/site'&&!post)return send(read())
 if(path==='/api/media'&&!post)return send(visible(gallery()).map(mesh.describe))
 if(path==='/api/cms'&&!post){

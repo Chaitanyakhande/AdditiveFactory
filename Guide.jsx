@@ -3,21 +3,21 @@ import {Viewer} from './Studio'
 import React,{useState,useEffect,useRef} from 'react'
 import seed from './catalogue.json'
 export const guides=[
-['Layer by layer','Slice the CAD model into thin cross-sections.','An FFF nozzle traces each layer in molten plastic.','The layers form a bracket ready for finishing.'],
-['From master to copies','A master pattern gives the silicone mould its shape.','Polyurethane fills the cavity under vacuum.','After curing, the mould opens to release the copy.'],
-['Part to CAD','Start with an existing part and identify its key features.','A scanner records points across the surface.','Rebuild the surfaces in CAD and check them against the original.'],
-['A building in miniature','Reduce the building drawings to a common scale.','Stack printed floors on the model base.','Fit the roof to review the complete form.'],
-['Repeatable positioning','Locate the part against the fixture stops.','Close the clamps to hold it in position.','Check alignment before repeating the operation.'],
-['Dashboard fit check','Print a sample bezel around the display opening.','Seat it in a dashboard mock-up.','Review edge gaps before making a batch.'],
-['Cabin airflow mock-up','Model a curved air duct for a cabin interior.','Print a sample to check the routing.','Check opening alignment with the neighbouring duct.'],
-['Drone enclosure','Start with a lightweight frame mock-up.','Lower a printed cover over the centre.','Check the mounting points and arm clearance.'],
-['Handheld device mock-up','Print a non-clinical housing prototype.','Fit a sample display into its recess.','Review button reach and screen placement.'],
-['Room layout study','Create a floor plan at model scale.','Place miniature furniture inside the plan.','Review the walking space between pieces.'],
-['Enclosure prototype','Start with a printed lower shell.','Check the internal space with a sample insert.','Fit the lid to inspect the seam.'],
-['Exhibition display','Plan a portable display base.','Assemble the printed uprights.','Add the sign and review the silhouette.'],
-['Rolling toy prototype','Print the body of a toy car.','Align the wheels with the axle positions.','Roll the sample to check wheel clearance.'],
-['Gripper fit test','Position a sample part between printed jaws.','Bring the jaws together to test contact.','Lift the mock-up to review the grip.'],
-['Dental study model','Start with the digital arch from a scan.','Print the model in resin, building up each tooth.','Review the finished arch as a physical reference.']
+["Printing a bracket", "Software divides the design into thin layers.", "The printer follows each layer, laying down melted plastic.", "The layers join to form a bracket we can smooth or paint."],
+["Making matching copies", "We make a soft silicone mould around the first piece.", "We fill the mould with liquid plastic and remove trapped air.", "When the plastic sets, we open the mould and lift out the copy."],
+["Recreating a part", "We look at the original and mark the features that matter.", "A scanner measures points across the surface.", "We build a digital model and compare it with the original."],
+["A building in miniature", "We shrink all the measurements by the same amount.", "We put each printed floor onto the base.", "We add the roof so you can see the whole building."],
+["Holding a part steady", "Slide the piece against the guides.", "Close the clamps so the piece stays still.", "Check the position before repeating the task."],
+["A dashboard screen frame", "Print a sample frame for the screen.", "Fit it into a model of the dashboard.", "Check for gaps around the edges before making more."],
+["An air pipe for an aircraft cabin", "Design a curved pipe to carry air through the cabin.", "Print a sample to see if it fits the available space.", "Check that the ends line up with the next pipe."],
+["A drone cover", "Start with a sample drone frame.", "Lower the cover over the middle.", "Check the screw holes and make sure the arms can move."],
+["A handheld device case", "Print a test case for a design review, outside patient care.", "Fit a sample screen into the opening.", "Check whether the buttons are easy to reach."],
+["A room layout", "Start with a miniature floor plan.", "Place small pieces of furniture in the room.", "Check that people have space to walk between them."],
+["A case for electronics", "Print the bottom half of the case.", "Place a sample inside to check the space.", "Close the lid and check for gaps."],
+["An exhibition stand", "Make a base that’s easy to carry.", "Add the posts that hold the sign.", "Attach the sign and check how it looks from the front."],
+["A toy car", "Print the body of the car.", "Fit the wheels onto the rods that join them.", "Roll the car to see if the wheels rub against the body."],
+["A robot that picks up parts", "Place a sample between the two sides of the grip.", "Close the grip and check where it touches the part.", "Lift the sample to see whether it slips."],
+["A model of teeth", "Start with a digital scan of the teeth.", "Print the teeth in resin, layer by layer.", "Use the finished model to explain the shape of the teeth."],
 ]
 function Diagram({id,t}){
 const k=Math.min(1,t/1.65),a=Math.max(0,Math.min(1,(t-.45)/1.05)),b=Math.max(0,Math.min(1,(t-1.45)/.95)),wave=Math.sin(t*14),blue='#09b8f7',light='#bceeff',metal='#87a4b9',navy='#142f46'
@@ -60,6 +60,6 @@ return <div className={industry?'sectors':''}>{list.map((title,i)=>{
 let id=industry?names.findIndex(n=>n.toLowerCase()===title.trim().toLowerCase())+5:i
 if(industry&&id===4)id=0
 const active=open===i,key=(industry?'industry':'service')+i
-return <div key={key} className={'entry '+(active?'expanded':'')}><div className="serviceRow"><button className="row" aria-expanded={active} aria-controls={key} onClick={e=>{let target=e.currentTarget;set(active?-1:i);if(!active)requestAnimationFrame(()=>{if(target.getBoundingClientRect().top<0)target.scrollIntoView({block:'start',behavior:'instant'})})}}>{title}<span aria-hidden="true">{active?'−':'+'}</span></button>{!industry&&<a href={'/services/'+slugs[i]+'/'} aria-label={'Explore '+title}>Explore ↗</a>}</div>
-<div hidden={!active} id={key}>{active&&<div className="explain"><div><small>{industry?'APPLICATION EXAMPLE':'PROCESS EXAMPLE'}</small><h3>{guides[id][0]}</h3>{!industry&&<p>{d['detail'+(i+1)]}</p>}<ol>{guides[id].slice(1).map(s=><li key={s}>{s}</li>)}</ol></div><Player id={id}/></div>}</div></div>
+return <div key={key} className={'entry '+(active?'expanded':'')}><div className="serviceRow"><button className="row" aria-expanded={active} aria-controls={key} onClick={e=>{let target=e.currentTarget;set(active?-1:i);if(!active)requestAnimationFrame(()=>{if(target.getBoundingClientRect().top<0)target.scrollIntoView({block:'start',behavior:'instant'})})}}>{industry?title:<span className="serviceGoal">{d['need'+(i+1)]}<span>{title}</span></span>}<span aria-hidden="true">{active?'−':'+'}</span></button>{!industry&&<a href={'/services/'+slugs[i]+'/'} aria-label={'Explore '+title}>Details ↗</a>}</div>
+<div hidden={!active} id={key}>{active&&<div className="explain"><div><small>{industry?'EXAMPLE':'HOW IT WORKS'}</small><h3>{guides[id][0]}</h3>{!industry&&<p>{d['detail'+(i+1)]}</p>}<ol>{guides[id].slice(1).map(s=><li key={s}>{s}</li>)}</ol></div><Player id={id}/></div>}</div></div>
 })}</div>}
