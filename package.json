@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "build": "esbuild backend-app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outfile=public/app.js --external:/poster.jpg && esbuild app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outdir=dist --external:/poster.jpg && node pages.cjs",
+    "build": "esbuild backend-app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outfile=public/app.js --external:/poster.jpg && esbuild app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outdir=dist --external:/poster.jpg && esbuild KnotWorker.js --bundle --minify --outfile=public/knot-worker.js && node pages.cjs",
     "start": "node server.cjs",
     "demo": "node demo.cjs"
   },

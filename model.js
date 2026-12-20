@@ -4,35 +4,48 @@ const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
 export function mount(canvas,mode=2,onAvailable){
  let renderer
- try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}catch{canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},dispose(){}}}
+ try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}catch{canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
  onAvailable?.(true)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
  cam.position.z=11.2
  const g=createKnot(),group=new T.Group();scene.add(group)
- const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:SCAN_START},layer:{value:0},edgeGlow:{value:0},flowPhase:{value:0},flowAmount:{value:0}},vertexShader:`
- varying vec3 N,P,V; varying vec2 U;
- void main(){U=uv;P=position;N=normalize(normalMatrix*normal);vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;gl_Position=projectionMatrix*v;}
+ const markSurface=geo=>{geo.setAttribute('cutFace',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));return geo}
+ markSurface(g)
+ const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:SCAN_START},layer:{value:0},edgeGlow:{value:0},flowPhase:{value:0},flowAmount:{value:0},cadScan:{value:0}},vertexShader:`
+ attribute float cutFace; varying float Cut; varying vec3 N,P,V; varying vec2 U;
+ void main(){Cut=cutFace;U=uv;P=position;N=normalize(normalMatrix*normal);vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;gl_Position=projectionMatrix*v;}
  `,fragmentShader:`
- varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow,flowPhase,flowAmount;
+ varying float Cut; varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow,flowPhase,flowAmount,cadScan;
  void main(){
  vec3 n=normalize(N),view=normalize(V);
+ // Broad, softer light sources and a moving micro-normal for satin titanium.
+ float wave=6.2831853*(U.x-flowPhase);
+ float waveSlope=cos(wave+.55*sin(U.y*6.2831853))*flowAmount;
+ n=normalize(n+vec3(.035*waveSlope,.022*sin(wave)*flowAmount,0.));
  float a=dot(n,normalize(vec3(-.48,.78,.56))),b=dot(n,normalize(vec3(.78,-.18,.48)));
  float rim=pow(1.-abs(dot(n,view)),2.);
- float broad=.19+.57*smoothstep(-.62,.9,a)+.23*smoothstep(-.3,.9,b);
- float spec=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),20.);
- float soft=pow(max(0.,dot(n,normalize(vec3(.68,.08,.8)))),8.);
- float h=P.y*42.;
- float lines=(1.-smoothstep(.07,.24,abs(fract(h)-.5)))*(1.-smoothstep(.25,.85,fwidth(h)));
- float grain=fract(sin(dot(floor(P.xz*310.),vec2(12.9898,78.233)))*43758.54);
- vec3 metal=mix(vec3(.045,.10,.15),vec3(.78,.86,.91),clamp(broad,0.,1.))+vec3(.40,.44,.47)*spec+vec3(.10,.14,.17)*soft+rim*.10;
- metal-=lines*(.07+.07*layer);metal+=(grain-.5)*.025;
+ float broad=.18+.57*smoothstep(-.62,.9,a)+.24*smoothstep(-.3,.9,b);
+ float spec=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),22.);
+ float soft=pow(max(0.,dot(n,normalize(vec3(.68,.08,.8)))),10.);
+ // Anti-aliased deposited layer ridges, retained at mobile resolution.
+ float h=P.y*38.;
+ float fw=max(fwidth(h),.001);
+ float lines=(1.-smoothstep(.10,.28+fw*.35,abs(fract(h)-.5)))*(1.-smoothstep(.30,.90,fw));
+ float brush=sin(6.2831853*(U.x*96.+sin(U.y*6.2831853)*.18))*(1.-smoothstep(.18,.65,fwidth(U.x*96.)));
+ vec3 metal=mix(vec3(.075,.13,.18),vec3(.69,.76,.81),clamp(broad,0.,1.))+vec3(.18,.20,.22)*spec+vec3(.07,.09,.11)*soft+rim*.07;
+ metal-=lines*(.038+.035*layer);metal+=brush*.006;
+ // Independently filtered grid axes prevent moire on oblique mobile views.
  vec2 gridUV=U*vec2(72.,14.);vec2 w=max(fwidth(gridUV),vec2(.001));
  vec2 grid=abs(fract(gridUV+.5)-.5)/w;
- float gridLine=(1.-smoothstep(.12,.82,min(grid.x,grid.y)))*(1.-smoothstep(.50,1.25,max(w.x,w.y)));
+ vec2 aa=(1.-smoothstep(vec2(.06),vec2(.85),grid))*(1.-smoothstep(vec2(.48),vec2(1.05),w));
+ float gridLine=max(aa.x,aa.y);
  float diag=abs(fract(gridUV.x+gridUV.y+.5)-.5)/max(fwidth(gridUV.x+gridUV.y),.001);
- float triangulation=(1.-smoothstep(.08,.70,diag))* .22;
- vec3 base=mix(vec3(.009,.033,.062),vec3(.045,.20,.29),clamp(broad,0.,1.));
- vec3 blue=base+gridLine*vec3(.14,.64,.79)+triangulation*vec3(.08,.31,.40)+rim*vec3(.012,.12,.17);
+ float triangulation=(1.-smoothstep(.08,.72,diag))*.14*(1.-smoothstep(.45,1.12,w.x+w.y));
+ vec3 base=mix(vec3(.018,.065,.092),vec3(.055,.25,.34),clamp(broad,0.,1.));
+ vec3 blue=base+gridLine*vec3(.12,.43,.54)+triangulation*vec3(.08,.26,.32)+rim*vec3(.015,.085,.11);
+ // A restrained inspection pulse travels around the CAD surface.
+ float probe=abs(fract(U.x-flowPhase+.5)-.5);
+ blue+=cadScan*vec3(.025,.14,.18)*exp(-24.*probe)*(.4+.6*gridLine);
  // The UV longitudinal axis follows the actual 3D tube; divide it at
  // the two strand seams so both print fronts run around their own path.
  float tube=fract(U.x-.015625);
@@ -40,29 +53,51 @@ export function mount(canvas,mode=2,onAvailable){
  float d=path-scan;
  float metalAmount=(1.-cad)+cad*(1.-smoothstep(-.009,.009,d));
  // Satin reflections orbit the finished knot without changing its geometry.
- float wave=6.2831853*(U.x-flowPhase);
  float ribbon=pow(.5+.5*cos(wave+.24*sin(U.y*6.2831853)),7.);
  float fill=pow(.5-.5*cos(wave),4.);
  float sweep=ribbon*(.40+.60*max(0.,dot(n,view)));
- metal+=flowAmount*(vec3(.29,.33,.37)*sweep+vec3(.02,.10,.14)*fill*rim);
- metal*=1.-flowAmount*.12*(1.-ribbon)*(1.-fill);
+ metal+=flowAmount*(vec3(.105,.13,.15)*sweep+vec3(.016,.062,.08)*fill*rim);
+ metal*=1.-flowAmount*.075*(1.-ribbon)*(1.-fill);
  vec3 c=mix(blue,metal,clamp(metalAmount,0.,1.));
+ vec3 cutMetal=mix(vec3(.05,.135,.17),vec3(.16,.32,.37),clamp(broad,0.,1.));
+ c=mix(c,cutMetal,Cut*layer*.66);
  c+=edgeGlow*vec3(.025,.43,.60)*exp(-48.*abs(d));
  c=mix(c,vec3(.72,1.,1.),edgeGlow*(1.-smoothstep(.004,.014,abs(d))));
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
  }`})
  const mesh=new T.Mesh(g,mat);group.add(mesh)
- const ropes=arcRanges.map(arc=>{const r=createRope(g,arc),m=new T.Mesh(r.geometry,mat);m.frustumCulled=false;group.add(m);return {...r,mesh:m}})
- let slices=null,split=0
- function ensureSlices(){
-  if(slices)return
-  slices=createSlices(g,10).map(s=>{const mesh=new T.Mesh(s.geometry,mat);mesh.visible=false;group.add(mesh);return {...s,mesh}})
+ const ropes=arcRanges.map(arc=>{const r=createRope(g,arc),m=new T.Mesh(markSurface(r.geometry),mat);m.frustumCulled=false;group.add(m);return {...r,mesh:m}})
+ let slices=null,split=0,sliceWorker=null,sliceFailed=false
+ function installSlices(values){
+  if(disposed||slices)return
+  slices=values.map(s=>{
+   const geometry=s.geometry||new T.BufferGeometry()
+   if(!s.geometry){for(const [key,size] of [['position',3],['normal',3],['uv',2],['cutFace',1]])geometry.setAttribute(key,new T.BufferAttribute(s[key],size));geometry.computeBoundingSphere()}
+   const mesh=new T.Mesh(geometry,mat);mesh.visible=false;group.add(mesh);return {geometry,offset:s.offset,mesh}
+  })
+  schedule()
+ }
+ function requestSlices(allowSync=false){
+  if(slices||sliceWorker)return
+  if(sliceFailed||typeof Worker!=='function'){if(allowSync)installSlices(createSlices(g,10));return}
+  try{
+   const worker=new Worker('/knot-worker.js');sliceWorker=worker
+   function finish(){worker.terminate();sliceWorker=null}
+   worker.onmessage=({data})=>{finish();if(data.slices)installSlices(data.slices);else{sliceFailed=true;schedule()}}
+   worker.onerror=()=>{finish();sliceFailed=true;schedule()}
+   worker.postMessage(null)
+  }catch{sliceFailed=true;if(allowSync)installSlices(createSlices(g,10))}
  }
  const media=matchMedia('(prefers-reduced-motion: reduce)')
- let reduced=media.matches,chosen=mode,elapsed=reduced?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
- let quality=1,slow=0,good=0,drag,x=.33,y=-.25,rx=x,ry=y,first=true
+ let reduced=media.matches,chosen=mode,elapsed=reduced||mode!==2?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
+ let quality=1,slow=0,good=0,x=.33,y=-.25,rx=x,ry=y,first=true
+ const pointers=new Map()
+ let vx=0,vy=0,zoom=1,rz=1,resume=1,lastInput=-Infinity,lastMove=0,pinch=0,compact=false
+ const clamp=T.MathUtils.clamp
+ const zoomBy=f=>{zoom=clamp(zoom*f,.78,1.28);lastInput=performance.now();schedule()}
+ function resetView(){x=.33;y=-.25;vx=vy=0;zoom=1;phase=0;idle=0;resume=0;lastInput=performance.now();schedule()}
  const mix=T.MathUtils.lerp
- let cad=1,scan=SCAN_START,glow=0,flow=0,flowAmount=0,idle=0
+ let cad=1,scan=mode===0?SCAN_START:mode===1?SCAN_END:SCAN_START,glow=0,flow=0,flowAmount=0,idle=0,cadScan=0
  function draw(now=performance.now()){
   frame=0
   if(!visible||document.hidden||disposed||lost)return
@@ -74,66 +109,114 @@ export function mount(canvas,mode=2,onAvailable){
   }
   last=now
   if(reduced)elapsed=INTRO_END
-  else if(!drag&&elapsed<INTRO_END)elapsed=Math.min(INTRO_END,elapsed+timeline)
+  else if(elapsed<INTRO_END)elapsed=Math.min(INTRO_END,elapsed+timeline)
   const forming=elapsed<FORM_END
   if(forming){for(const r of ropes){r.mesh.visible=true;r.update(elapsed)}mesh.visible=false}
   else {for(const r of ropes)r.mesh.visible=false}
   const finish=T.MathUtils.clamp((elapsed-FORM_END)/(INTRO_END-FORM_END),0,1)
   const wantLayers=!forming&&elapsed>=INTRO_END&&chosen===1
-  if(wantLayers)ensureSlices()
+  if(wantLayers)requestSlices(true)
+  else if(elapsed>1.8&&!reduced)requestSlices()
   const ease=reduced||first?1:1-Math.exp(-dt*7)
-  split=mix(split,wantLayers?1:0,ease)
+  split=mix(split,wantLayers&&slices&&(reduced||scan>.91)?1:0,ease)
   if(split<.004)split=0
   if(split>.996)split=1
-  if(slices)for(const s of slices){s.mesh.visible=!forming&&split>0;s.mesh.position.y=s.offset*split}
+  if(slices){
+   // Open individual gaps in order, then reverse the same sequence to rejoin.
+   // Cumulative gap distances ensure that adjacent slabs never intersect.
+   const offsets=[0],n=slices.length-1
+   for(let i=0;i<n;i++)offsets.push(offsets[i]+.105*smooth(.29*i/n,.71+.29*i/n,split))
+   const center=offsets.at(-1)*.5
+   for(let i=0;i<slices.length;i++){const s=slices[i];s.mesh.visible=!forming&&split>0;s.mesh.position.y=offsets[i]-center}
+  }
   mesh.visible=!forming&&split===0
   const showIntro=elapsed<INTRO_END
-  const targetCad=showIntro?1:chosen===0?1:0
-  const targetScan=showIntro?(forming?SCAN_START:mix(0,SCAN_END,finish)):chosen===0?SCAN_START:SCAN_END
+  const targetCad=1
+  const targetScan=showIntro?(forming?SCAN_START:mix(0,SCAN_END,finish)):chosen===0&&(split<.02||reduced)?SCAN_START:SCAN_END
   const targetGlow=showIntro&&!forming?1-smooth(.92,1,finish):0
   // Follow the timeline directly during the intro, rather than adding a
   // second easing delay to the progressing print fronts.
   cad=showIntro?1:mix(cad,targetCad,ease);scan=showIntro?targetScan:mix(scan,targetScan,ease);glow=showIntro?targetGlow:mix(glow,targetGlow,ease)
-  if(!reduced&&!drag&&!forming){
-   phase=(phase+dt*.64)%(Math.PI*2)
-   flow=(flow+dt/5.5)%1
+  const active=pointers.size>0
+  if(!active&&!reduced){
+   x=clamp(x+vx*dt,-1.48,1.48);y+=vy*dt
+   const decay=Math.exp(-dt*5.8);vx*=decay;vy*=decay
+   if(Math.abs(vx)+Math.abs(vy)<.012)vx=vy=0
+  }
+  resume=reduced?0:mix(resume,!active&&now-lastInput>850?1:0,1-Math.exp(-dt*3))
+  if(!reduced&&!forming){
+   phase=(phase+dt*.42*resume)%(Math.PI*2)
+   flow=(flow+dt/6.2)%1
   }
   const alive=!reduced&&!forming
   idle=reduced?0:mix(idle,alive?1:0,ease*.36)
-  flowAmount=reduced?0:mix(flowAmount,alive&&!showIntro&&chosen===2?1:0,ease*.48)
+  flowAmount=reduced?0:mix(flowAmount,alive&&!showIntro&&chosen===2&&scan>.99&&split===0?1:0,ease*.48)
   mat.uniforms.cad.value=cad;mat.uniforms.scan.value=scan;mat.uniforms.layer.value=split;mat.uniforms.edgeGlow.value=glow
-  mat.uniforms.flowPhase.value=flow;mat.uniforms.flowAmount.value=flowAmount
-  rx=mix(rx,x,ease);ry=mix(ry,y,ease)
+  cadScan=reduced?0:mix(cadScan,alive&&!showIntro&&chosen===0&&scan<0&&split===0?1:0,ease*.48)
+  mat.uniforms.flowPhase.value=flow;mat.uniforms.flowAmount.value=flowAmount;mat.uniforms.cadScan.value=cadScan
+  const controlEase=reduced||first?1:1-Math.exp(-dt*(active?24:12))
+  rx=mix(rx,x,controlEase);ry=mix(ry,y,controlEase);rz=mix(rz,zoom,controlEase)
   // The incoming arcs start apart in the wider framing, then camera eases back
   // to the original close-up with the exact original knot orientation.
   const settle=smooth(2.5,FORM_END,elapsed)
-  cam.position.z=mix(14.1,11.2,settle)+split*.85
-  group.rotation.set(rx*settle+.20*Math.sin(phase)*idle,ry*settle+.40*(Math.sin(phase+.35)-Math.sin(.35))*idle,(-.32+.10*Math.sin(phase)*idle)*settle)
-  group.position.y=.085*Math.sin(phase*2)*idle
+  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*1.05)/rz
+  group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
+  group.position.y=.065*Math.sin(phase*2)*idle
   renderer.render(scene,cam)
   canvas.classList.add('modelReady');first=false
   if(!reduced)schedule()
  }
  function schedule(){if(!frame&&visible&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
- const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;last=0;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
+ const observer=new IntersectionObserver(([e])=>{if(visible!==e.isIntersecting)last=0;visible=e.isIntersecting;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
  observer.observe(canvas)
- function wake(){last=0;if(document.hidden){cancelAnimationFrame(frame);frame=0}else schedule()}
+ function wake(){last=0;if(document.hidden){cancelAnimationFrame(frame);frame=0;pointers.clear();vx=vy=0;pinch=0}else schedule()}
  function motion(){reduced=media.matches;if(reduced)elapsed=INTRO_END;wake()}
  media.addEventListener('change',motion);document.addEventListener('visibilitychange',wake)
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
-  const ratio=Math.min(devicePixelRatio,1.8,Math.sqrt(960000/(w*h)))*quality
+  compact=w<=480
+  const ratio=Math.min(devicePixelRatio,compact?1.7:1.8,Math.sqrt(900000/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   if(canvas.width!==pw||canvas.height!==ph)renderer.setSize(pw,ph,false)
  }
  const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);fit()
- canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,x,y];canvas.setPointerCapture(e.pointerId)}
- canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;schedule()}
- canvas.onpointermove=e=>{if(drag){y=drag[3]+(e.clientX-drag[0])*.012;x=drag[2]+(e.clientY-drag[1])*.009;schedule()}}
- canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;x+=e.key==='ArrowUp'?-.2:e.key==='ArrowDown'?.2:0;schedule()}}
- function contextLost(e){e.preventDefault();lost=true;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);cancelAnimationFrame(frame);frame=0}
+ const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
+ canvas.onpointerdown=e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp})
+  canvas.setPointerCapture(e.pointerId);vx=vy=0;pinch=distance();lastMove=e.timeStamp;lastInput=performance.now();schedule()
+ }
+ canvas.onpointermove=e=>{
+  const old=pointers.get(e.pointerId);if(!old)return
+  const dx=e.clientX-old.x,dy=e.clientY-old.y,step=clamp((e.timeStamp-old.t)/1000,.008,.10)
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp})
+  lastMove=e.timeStamp;lastInput=performance.now()
+  if(pointers.size>=2){const d=distance();if(d>6&&pinch>6)zoomBy(d/pinch);pinch=d;vx=vy=0}
+  else{
+   const speed=e.pointerType==='touch'?.0085:.0095
+   y+=dx*speed;x=clamp(x+dy*speed,-1.48,1.48)
+   vx=mix(vx,clamp(dy*speed/step,-3.8,3.8),.55);vy=mix(vy,clamp(dx*speed/step,-3.8,3.8),.55)
+  }
+  schedule()
+ }
+ function endPointer(e){
+  if(!pointers.has(e.pointerId))return
+  const hadPinch=pointers.size>1;pointers.delete(e.pointerId);pinch=distance()
+  if(hadPinch||e.type!=='pointerup'||e.timeStamp-lastMove>110||reduced)vx=vy=0
+  lastInput=performance.now();schedule()
+ }
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer
+ function wheel(e){if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomBy(Math.exp(-e.deltaY*.002))}
+ canvas.addEventListener('wheel',wheel,{passive:false})
+ canvas.onkeydown=e=>{
+  if(e.key.startsWith('Arrow')){e.preventDefault();y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;x=clamp(x+(e.key==='ArrowUp'?-.2:e.key==='ArrowDown'?.2:0),-1.48,1.48);vx=vy=0;lastInput=performance.now();schedule()}
+  else if(e.key==='+'||e.key==='='){e.preventDefault();zoomBy(1.12)}
+  else if(e.key==='-'){e.preventDefault();zoomBy(1/1.12)}
+  else if(e.key==='Home'){e.preventDefault();resetView()}
+ }
+ function contextLost(e){e.preventDefault();lost=true;pointers.clear();vx=vy=0;pinch=0;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);cancelAnimationFrame(frame);frame=0}
  function contextRestored(){lost=false;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()}
  canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
- return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;idle=0;x=.33;y=-.25;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onkeydown=null;cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();renderer.dispose();renderer.forceContextLoss()}}
+ return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }

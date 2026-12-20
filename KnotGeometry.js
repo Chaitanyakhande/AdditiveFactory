@@ -80,7 +80,7 @@ export function createRope(source,arc){
     tangent.toArray(nor,r);uv[(c+j)*2]=uv[ring*2];uv[(c+j)*2+1]=j===0?.5:(j-1)/RADIAL
    }
   }
-  for(const a of Object.values(g.attributes))a.needsUpdate=true
+  for(const name of ['position','normal','uv'])g.attributes[name].needsUpdate=true
  }
  update(0);return {geometry:g,update,chain}
 }
@@ -92,8 +92,8 @@ export function createSlices(source,count=10){
  const vertex=i=>({p:new T.Vector3().fromBufferAttribute(pos,i),n:new T.Vector3().fromBufferAttribute(nor,i),u:new T.Vector2().fromBufferAttribute(uv,i)})
  const lerp=(a,b,y)=>{const t=(y-a.p.y)/(b.p.y-a.p.y);return {p:a.p.clone().lerp(b.p,t),n:a.n.clone().lerp(b.n,t).normalize(),u:a.u.clone().lerp(b.u,t)}}
  const clip=(poly,y,above)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=above?a.p.y>=y:a.p.y<=y,ib=above?b.p.y>=y:b.p.y<=y;if(ia)out.push(a);if(ia!==ib)out.push(lerp(a,b,y))}return out}
- const slabs=Array.from({length:count},()=>({p:[],n:[],u:[],edges:[[],[]]}))
- const add=(s,v)=>{s.p.push(v.p.x,v.p.y,v.p.z);s.n.push(v.n.x,v.n.y,v.n.z);s.u.push(v.u.x,v.u.y)}
+ const slabs=Array.from({length:count},()=>({p:[],n:[],u:[],cut:[],edges:[[],[]]}))
+ const add=(s,v)=>{s.p.push(v.p.x,v.p.y,v.p.z);s.n.push(v.n.x,v.n.y,v.n.z);s.u.push(v.u.x,v.u.y);s.cut.push(v.cut?1:0)}
  const eps=1e-5
  for(let i=0;i<index.count;i+=3){
   const tri=[vertex(index.getX(i)),vertex(index.getX(i+1)),vertex(index.getX(i+2))]
@@ -117,12 +117,12 @@ export function createSlices(source,count=10){
    const flat=loop.map(p=>new T.Vector2(p.x,p.z))
    for(const tr of T.ShapeUtils.triangulateShape(flat,[])){
     const vs=tr.map(i=>loop[i]);const cross=new T.Vector3().subVectors(vs[1],vs[0]).cross(new T.Vector3().subVectors(vs[2],vs[0]));if(cross.y*sign<0)[vs[1],vs[2]]=[vs[2],vs[1]]
-    for(const p of vs)add(s,{p,n:new T.Vector3(0,sign,0),u:new T.Vector2(p.x*.2+.5,p.z*.2+.5)})
+    for(const p of vs)add(s,{p,n:new T.Vector3(0,sign,0),u:new T.Vector2(p.x*.2+.5,p.z*.2+.5),cut:true})
    }
   }
  }
  return slabs.map((s,i)=>{
   cap(s,s.edges[0],-1);cap(s,s.edges[1],1)
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(s.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(s.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(s.u,2));g.computeBoundingSphere();return {geometry:g,offset:(i-(count-1)/2)*.075}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(s.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(s.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(s.u,2));g.setAttribute('cutFace',new T.Float32BufferAttribute(s.cut,1));g.computeBoundingSphere();return {geometry:g,offset:(i-(count-1)/2)*.105}
  })
 }
