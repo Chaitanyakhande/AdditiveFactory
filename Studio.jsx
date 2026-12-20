@@ -115,39 +115,135 @@ function assemble(world,id,shape,webgl){
  let hub=add(new T.LatheGeometry([[.48,0],[.71,0],[.71,.09],[.62,.16],[.62,.61],[.59,.65],[.48,.65],[.48,0]].map(v=>new T.Vector2(...v)),64),steel)
  let ribs=Array.from({length:8},(_,j)=>{let a=(j+.5)*Math.PI/4;let m=box(.76*Math.cos(a),.11,.76*Math.sin(a),.36,.28,.085);m.rotation.y=-a;return m})
  return i=>{for(let part of [disc,hub,...ribs]){let mat=part.material;mat.color.setHex(materials[i][4]);mat.roughness=materials[i][5];mat.metalness=0}}}
- const base=box(0,-.89,0,3.65,.17,2.45,ink)
- for(let j=-5;j<6;j++)box(j*.3,-.8,0,.009,.006,2.22,steel)
+ const phase=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
+ box(0,-.9,0,3.78,.16,2.5,ink)
+ box(0,-.815,0,3.64,.026,2.36,0x43627a)
+ for(const k of [-1,1])for(const j of [-1,1])cyl(k*1.67,-.793,j, .058,.024,ink)
+ for(let j=-6;j<=6;j++)box(j*.24,-.8,0,.007,.005,1.86,steel)
+ const glow=(m,color)=>{m.material.emissive.setHex(color);return m}
+ function layer(part){
+  const plane=new T.Plane(new T.Vector3(0,-1,0),0)
+  part.material.clippingPlanes=[plane]
+  return plane
+ }
  if(id===0){
- let m=add(bracket(),blue),ghost=add(bracket(),steel);ghost.material.wireframe=true;ghost.material.transparent=true;ghost.material.opacity=.13
- let plane=new T.Plane(new T.Vector3(0,-1,0),0);m.material.clippingPlanes=[plane]
- let head=box(0,0,0,.5,.34,.5),tip=add(new T.CylinderGeometry(.125,.04,.18,24),0xffb549)
- return t=>{let f=T.MathUtils.clamp((t-.55)/1.7,0,1),y=-.74+1.65*f;plane.constant=y;let x=Math.sin(t*26)*(.96-.62*f);head.position.set(x,y+.37,0);tip.position.set(x,y+.1,0);head.visible=tip.visible=t<2.3;ghost.visible=t<2.3}}
+  const m=add(bracket(),blue),plane=layer(m)
+  m.position.y=-.055
+  const ghost=new T.LineSegments(new T.EdgesGeometry(m.geometry,22),new T.LineBasicMaterial({color:0xa4eaff,transparent:true,opacity:.38}))
+  ghost.position.copy(m.position);world.add(ghost)
+  const head=new T.Group();world.add(head)
+  const bits=[box(0,.53,0,.48,.31,.42,ink),box(0,.54,.215,.32,.023,.01,blue),
+   cyl(0,.29,0,.105,.23,steel),add(new T.CylinderGeometry(.105,.024,.18,24),0xe9ae58,0,.09),
+   ...[0,1,2].map(i=>cyl(0,.21+.055*i,0,.16,.028,steel))]
+  head.add(...bits)
+  const dot=glow(add(new T.SphereGeometry(.034,12,8),0xffffff),0x2bdcff);head.add(dot)
+  const top={value:0}
+  m.material.onBeforeCompile=s=>{
+   s.uniforms.heightAF=top
+   s.vertexShader='varying float levelAF;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlevelAF=position.y;')
+   s.fragmentShader='varying float levelAF;uniform float heightAF;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    outgoingLight*=.92+.08*cos(levelAF*155.);
+    outgoingLight+=vec3(.09,.55,.8)*(1.-smoothstep(.0,.04,abs(heightAF-levelAF)));
+    #include <opaque_fragment>`)
+  }
+  return t=>{
+   const f=phase(t,.69,2.35),y=-.795+1.65*f
+   plane.constant=y;top.value=y+.055
+   const dy=y+.055-.35
+   const width=dy>.22?Math.sqrt(Math.max(0,.55**2-dy**2)):Math.min(1,.49+(.22-dy)*.59)
+   const hole=Math.sqrt(Math.max(0,.29**2-dy**2))
+   const path=t*32,side=Math.cos(path)
+   const x=side*(width-hole)+hole*Math.tanh(8*side)
+   head.position.set(x,y+.55*(1-phase(t,.32,.74))+phase(t,2.35,2.8),.24*Math.sin(path))
+   head.visible=t<2.78;dot.visible=t>.7&&t<2.35;ghost.visible=f<1
+   ghost.material.opacity=.22+.24*Math.sin(t*3)**2
+  }
+ }
  if(id===1){
- let m=add(bracket(),blue),moulds=[-1,1].map(k=>box(k*.68,0,0,1.35,1.58,1.05,steel)),flow=cyl(0,1.06,0,.048,.55,blue)
- moulds.forEach(m=>{m.material.transparent=true;m.material.opacity=.36;m.material.depthWrite=false})
- return (t,a,b)=>{m.scale.y=Math.max(.01,a);m.position.y=-.72*(1-a)+b*.19;flow.visible=t>.85&&t<1.85;moulds.forEach((p,j)=>p.position.x=(j?1:-1)*(.68+.62*b))}}
+  const copy=add(bracket(),blue),plane=layer(copy)
+  const sides=[-1,1].map(k=>{
+   const block=box(0,0,0,2.35,1.57,.55,0xb9e7ef)
+   Object.assign(block.material,{transparent:true,opacity:.28,depthWrite:false,side:T.FrontSide})
+   const rim=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(2.35,1.57,.55)),new T.LineBasicMaterial({color:0xa9ddf1,transparent:true,opacity:.55}))
+   block.add(rim);return block
+  })
+  const stream=cyl(.35,1,0,.043,1,blue)
+  const funnel=add(new T.CylinderGeometry(.23,.065,.26,36),steel,.35,1.27)
+  const bubbles=Array.from({length:9},(_,i)=>add(new T.SphereGeometry(.026,8,6),0xbcf5ff,.68*Math.sin(i*2),0,.36))
+  return t=>{
+   const closed=phase(t,.2,.85)-phase(t,1.99,2.61),f=phase(t,.92,1.93)
+   sides.forEach((s,i)=>s.position.z=(i?1:-1)*(.3+.78*(1-closed)))
+   copy.position.y=.32*phase(t,2.4,2.88)
+   plane.constant=-.76+1.72*f+copy.position.y
+   const gap=Math.max(.02,1.15-plane.constant)
+   stream.visible=t>.9&&t<1.92;stream.position.y=1.15-gap/2;stream.scale.y=gap
+   funnel.visible=t>.65&&t<2.12;funnel.position.y=1.27+.5*(1-phase(t,.65,.92)+phase(t,1.88,2.12))
+   bubbles.forEach((b,i)=>{const u=phase(t,1.18+i*.045,1.86+i*.025);b.visible=u>0&&u<1;b.position.y=-.56+1.35*u;b.scale.setScalar(1-u)})
+  }
+ }
  if(id===2){
- let solid=add(bracket(),steel),wire=add(bracket(),blue),bar=box(0,0,0,.018,2,1,blue)
- wire.material.wireframe=true
- const p=new T.Plane(new T.Vector3(1,0,0)),q=new T.Plane(new T.Vector3(-1,0,0))
- solid.material.clippingPlanes=[p];wire.material.clippingPlanes=[q]
- return(t,a,b)=>{let x=2.24*T.MathUtils.clamp((t-.55)/1.65,0,1)-1.12;bar.position.x=x;bar.visible=t>.55&&t<2.2;p.constant=-x;q.constant=x}}
+  const solid=add(bracket(),steel),cad=add(bracket(),blue)
+  const p=new T.Plane(new T.Vector3(1,0,0)),q=new T.Plane(new T.Vector3(-1,0,0))
+  solid.material.clippingPlanes=[p];cad.material.clippingPlanes=[q]
+  const coords=[]
+  for(let j=0;j<36;j++)for(let i=0;i<54;i++){
+   const x=i*.038-1,y=j*.046-.7
+   if(Math.hypot(x,y-.35)<.27||Math.abs(x)>Math.min(1,.47+(.58-y)*.57)&&Math.hypot(x,y-.35)>.52)continue
+   coords.push(x,y,.34,x,y,-.34)
+  }
+  const points=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(coords,3)),new T.PointsMaterial({color:0x8eeaff,size:.019}))
+  const left=new T.Plane(new T.Vector3(1,0,0)),right=new T.Plane(new T.Vector3(-1,0,0))
+  points.material.clippingPlanes=[left,right];world.add(points)
+  const bar=glow(box(0,.04,0,.014,1.75,.82,blue),0x008ddb)
+  Object.assign(bar.material,{transparent:true,opacity:.62,depthWrite:false})
+  return t=>{
+   const x=2.28*phase(t,.52,1.97)-1.14,tail=2.28*phase(t,1.81,2.73)-1.14
+   bar.position.x=x;bar.visible=t>.52&&t<1.97
+   p.constant=-x;right.constant=x;left.constant=-tail;q.constant=tail
+  }
+ }
  if(id===3){
- const floors=Array.from({length:5},(_,j)=>[box(0,0,0,2.35,.08,1.45,0xe1edf1),box(0,0,0,2.08,.29,1.25,0x287b9f),...Array.from({length:7},(_,k)=>box((k-3)*.31,0,.64,.035,.31,.045))])
- const roof=box(0,0,0,2.4,.12,1.55,blue)
- return(t,a,b)=>{floors.forEach((floor,j)=>floor.forEach((p,k)=>{let u=T.MathUtils.clamp((t-.3-j*.29)*2.35,0,1);p.visible=u>0;p.position.y=-.75+j*.36+(k?.18:0)+.65*(1-u)}));roof.visible=t>1.85;roof.position.y=1.09+.32*(1-b)}}
- let m=add(bracket(),blue)
- const jaws=[-1,1].map(k=>{cyl(k*1.42,-.48,0,.115,.62,steel);return box(0,-.28,0,.48,.85,1.2,steel)})
- let check=box(0,.35,.42,1.35,.025,.025,0x57ffc8)
- return(t,a,b)=>{m.position.y=.44*(1-Math.min(1,t*1.6));jaws.forEach((p,j)=>p.position.x=(j?1:-1)*(1.64-.36*a));check.visible=b>0}
+  const floors=Array.from({length:5},(_,j)=>{
+   const g=new T.Group();world.add(g)
+   g.add(box(0,0,0,2.35,.068,1.45,0xe1edf1),box(0,.161,0,2.08,.27,1.25,0x287b9f))
+   for(let k=-3;k<=3;k++)g.add(box(k*.31,.161,.64,.029,.268,.038))
+   return g
+  })
+  const roof=box(0,0,0,2.4,.092,1.55,0xd5edf8),cap=box(.44,0,0,.56,.13,.74,steel)
+  return t=>{
+   const s=1+.18*(1-phase(t,0,.81))
+   floors.forEach((g,j)=>{
+    const u=phase(t,.55+j*.245,1.17+j*.245)
+    g.scale.set(s,1,s);g.position.y=-.76+j*.319+(.46+j*.065)*(1-u)
+    g.rotation.y=(1-u)*.18
+   })
+   roof.position.y=.87+.49*(1-phase(t,2.02,2.54))
+   cap.position.y=1+.54*(1-phase(t,2.35,2.8))
+  }
+ }
+ const m=add(bracket(),blue)
+ const jaws=[-1,1].map(k=>{
+  cyl(k*1.56,-.49,0,.12,.62,steel)
+  const screw=cyl(k*1.44,-.34,0,.08,.71,ink);screw.rotation.z=Math.PI/2
+  const jaw=box(0,-.31,0,.36,.91,1.14,steel)
+  jaw.add(box(-k*.19,0,0,.045,.8,1,ink))
+  return jaw
+ })
+ const gauge=glow(box(0,.35,.42,1.35,.018,.018,0x57ffc8),0x15885d)
+ return t=>{
+  m.position.set(0,.55*(1-phase(t,0,.78))-.05,.64*(1-phase(t,.13,.87)))
+  jaws.forEach((p,j)=>p.position.x=(j?1:-1)*(1.56-.34*phase(t,.89,1.76)))
+  gauge.visible=t>1.95;gauge.position.y=-.6+1.34*phase(t,1.95,2.79)
+ }
 }
-export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer}){
+export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onRenderer}){
  const ref=useRef(),update=useRef(),reset=useRef(),switchMode=useRef(),[failed,fail]=useState(false)
  useEffect(()=>{
  const canvas=ref.current;if(!canvas)return
  let r
  try{
  const context=canvas.getContext('webgl2',{antialias:true,alpha:true})
+ if(!context&&driver){fail(true);return}
  r=context?new T.WebGLRenderer({canvas,context,antialias:true,alpha:true}):software(canvas)
  }catch{fail(true);return}
  onRenderer?.(!!r.isWebGLRenderer)
@@ -177,6 +273,7 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer
  reset.current=()=>{orbit.reset();render()}
  orbit.addEventListener('change',render)
  const observer=new ResizeObserver(()=>{let w=canvas.clientWidth,h=canvas.clientHeight;if(!h||!w)return;cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h,false);render()});observer.observe(canvas)
+ if(driver)driver.current=update.current
  update.current(value)
  let sweep=0
  if(scan&&r.isWebGLRenderer&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -191,7 +288,7 @@ export function Viewer({id,value,shape,fallback,wire=false,scan=false,onRenderer
   }
   sweep=requestAnimationFrame(reveal)
  }
- return()=>{cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null}
+ return()=>{cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null;if(driver)driver.current=null}
  },[id,shape,scan])
  useEffect(()=>switchMode.current?.(wire),[wire,id,shape])
  useEffect(()=>update.current?.(value),[value])

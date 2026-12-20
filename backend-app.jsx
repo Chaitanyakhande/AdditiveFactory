@@ -22,7 +22,13 @@ const logo=<a href="/"><img src="/logo.jpg" alt="Additive Factory"/></a>
 function Model(){
 const ref=useRef(),[mode,set]=state(0)
 const instance=useRef()
-effect(()=>{instance.current=mount(ref.current,0);return()=>instance.current?.dispose()},[])
+effect(()=>{
+ const io=new IntersectionObserver(([entry])=>{
+  if(entry.isIntersecting){instance.current=mount(ref.current,0);io.disconnect()}
+ },{rootMargin:'120px'})
+ io.observe(ref.current)
+ return()=>{io.disconnect();instance.current?.dispose()}
+},[])
 effect(()=>instance.current?.setMode(mode),[mode])
 return <aside><canvas tabIndex="0" aria-label="3D knot. Drag or use arrow keys to rotate." ref={ref}/><div className="tools"><small>↔ DRAG TO TURN</small><button onClick={()=>set(1-mode)}>{mode?'Solid':'Show lines'} ◇</button></div></aside>}
 function Contact({d,material,select,current}){

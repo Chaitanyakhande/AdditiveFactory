@@ -46,14 +46,18 @@ const scenes=[
 return <svg viewBox="0 0 360 200" aria-hidden="true"><g stroke="#416077" strokeWidth=".55" opacity=".45">{many(19,i=>line(i*20,0,i*20,200,'#234058'))}{many(11,i=>line(0,i*20,360,i*20,'#234058'))}</g><g stroke="#0b263c" strokeWidth="1.4">{scenes[id]()}</g></svg>
 }
 export function Player({id}){
+const driver=useRef(),time=useRef(0),[ready,prepare]=useState(false)
 const [play,setPlay]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),[t,setT]=useState(0),ref=useRef(),[visible,show]=useState(false)
-useEffect(()=>{let o=new IntersectionObserver(([e])=>show(e.isIntersecting));o.observe(ref.current);return()=>o.disconnect()},[])
+useEffect(()=>{let o=new IntersectionObserver(([e])=>{show(e.isIntersecting);if(e.isIntersecting)prepare(true)});o.observe(ref.current);return()=>o.disconnect()},[])
 useEffect(()=>{if(!play||!visible)return;let frame,last
- const interval=1000/75
+ const interval=id<5?0:1000/40
  function tick(now){
   if(last&&!document.hidden&&now-last>=interval){
    const elapsed=Math.min(65,now-last)
-   setT(v=>(v+elapsed/3200)%3)
+   const old=time.current
+   time.current=(old+elapsed/2600)%3
+   if(driver.current)driver.current(time.current)
+   if(!driver.current||Math.floor(old)!==Math.floor(time.current))setT(time.current)
    last=now
   }else if(!last)last=now
   frame=requestAnimationFrame(tick)
@@ -61,7 +65,7 @@ useEffect(()=>{if(!play||!visible)return;let frame,last
  frame=requestAnimationFrame(tick)
  return()=>cancelAnimationFrame(frame)},[play,visible])
 let step=Math.floor(t)
-return <div ref={ref} className="player">{id<5?<Viewer id={id} value={t} fallback={<Diagram id={id} t={t}/>}/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={()=>setPlay(!play)}>{play?'Ⅱ Pause':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);setT(i+.78)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
+return <div ref={ref} className="player">{id<5?ready?<Viewer driver={driver} id={id} value={t} fallback={<Diagram id={id} t={t}/>}/>:<div className="stageReserve"/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={()=>setPlay(!play)}>{play?'Ⅱ Pause':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);time.current=i+.78;driver.current?.(time.current);setT(time.current)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
 }
 export default function Guide({d,industry=false}){
 const [open,set]=useState(-1)

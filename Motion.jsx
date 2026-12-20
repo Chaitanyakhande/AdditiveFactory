@@ -1,29 +1,25 @@
-import {manufacture,stopBuild} from './Manufacture'
 import React,{useLayoutEffect,useEffect,useState} from 'react'
-import {flushSync} from 'react-dom'
 import slugs from './routes.json'
 import './motion.css'
 
 const clean=p=>p.replace(/\/$/,'')
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const services=slugs.map(s=>'/services/'+s)
-function isMould(path){return path===services[1]}
 function finishEntrance(){
- const curtain=document.getElementById('fabrication')
- if(!curtain)return
- if(curtain.dataset.pending)return
- curtain.dataset.pending='1'
- function begin(){
-  if(!curtain.isConnected)return
-  curtain.remove()
-  if(!motion.matches&&!location.hash&&performance.now()<3900)manufacture(isMould(clean(location.pathname)),true)
+ const el=document.getElementById('fabrication')
+ if(!el||el.dataset.active)return
+ if(el.style.display==='none'||motion.matches||location.hash)return el.remove()
+ el.dataset.active='1'
+ const mark=el.querySelector('svg'),logo=document.querySelector('header img')
+ const elapsed=el.getAnimations()[0]?.currentTime||0
+ if(logo&&mark&&elapsed<1100&&logo.clientHeight){
+  const b=logo.getBoundingClientRect(),m=mark.getBoundingClientRect()
+  mark.animate([{transform:'none'},{transform:'translate('+(b.left+b.height/2-innerWidth/2)+'px,'+(b.top+b.height/2-innerHeight/2)+'px) scale('+b.height/m.width+')'}],{delay:1100-elapsed,duration:420,fill:'forwards',easing:'cubic-bezier(.65,0,.2,1)'})
  }
- if(motion.matches||location.hash)return begin()
- const dismiss=()=>curtain.remove()
- window.addEventListener('pointerdown',dismiss,{once:true,passive:true})
- window.addEventListener('keydown',dismiss,{once:true})
- const timer=setTimeout(begin,150)
- document.fonts.ready.then(()=>{clearTimeout(timer);begin()})
+ const events=['pointerdown','wheel','keydown']
+ function dismiss(){el.remove();events.forEach(k=>window.removeEventListener(k,dismiss))}
+ events.forEach(k=>window.addEventListener(k,dismiss,{passive:true}))
+ setTimeout(dismiss,Math.max(0,1640-elapsed))
 }
 function position(hash){
  const anchor=document.getElementById(hash.slice(1))
@@ -32,6 +28,7 @@ function position(hash){
 }
 export function useRoute(d){
  const [path,change]=useState(()=>clean(location.pathname))
+ const pending=React.useRef(null)
  const current=services.indexOf(path)
  useLayoutEffect(()=>{
   if(!d)return
@@ -39,13 +36,17 @@ export function useRoute(d){
   let meta=document.querySelector('meta[name=description]')
   if(!meta){meta=document.createElement('meta');meta.name='description';document.head.append(meta)}
   meta.content=current>=0?d['detail'+(current+1)]:d.intro
-  if(location.hash)position(location.hash)
+  if(pending.current){
+   position(pending.current.hash)
+   document.querySelector('main')?.focus({preventScroll:true})
+   pending.current=null
+  }else if(location.hash)position(location.hash)
   if(path==='/gallery'&&!document.querySelector('.portfolio'))return
   finishEntrance()
  },[d,path])
  useEffect(()=>{
   if(!d)return
-  const onBack=()=>{stopBuild();flushSync(()=>change(clean(location.pathname)))}
+  const onBack=()=>{pending.current=null;change(clean(location.pathname))}
   function navigate(e){
    const a=e.target.closest?.('a[href]')
    if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return
@@ -54,12 +55,10 @@ export function useRoute(d){
    if(url.origin!==location.origin||url.search||next===clean(location.pathname)||!['','/gallery',...services].includes(next))return
    e.preventDefault()
    document.getElementById('fabrication')?.remove()
-   stopBuild()
+   pending.current=url
    history.pushState(null,'',url)
-   flushSync(()=>change(next))
-   position(url.hash)
-   document.querySelector('main')?.focus({preventScroll:true})
-   if(!motion.matches)manufacture(isMould(next))
+   change(next)
+
   }
   window.addEventListener('popstate',onBack)
   document.addEventListener('click',navigate)
