@@ -50,9 +50,10 @@ const driver=useRef(),time=useRef(0),[ready,prepare]=useState(false)
 const [play,setPlay]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),[t,setT]=useState(0),ref=useRef(),[visible,show]=useState(false)
 useEffect(()=>{let o=new IntersectionObserver(([e])=>{show(e.isIntersecting);if(e.isIntersecting)prepare(true)});o.observe(ref.current);return()=>o.disconnect()},[])
 useEffect(()=>{if(!play||!visible)return;let frame,last
- const interval=id<5?0:1000/40
+ const interval=id<5?1000/60:1000/30
  function tick(now){
-  if(last&&!document.hidden&&now-last>=interval){
+  if(document.hidden){last=now;frame=requestAnimationFrame(tick);return}
+  if(last&&now-last>=interval-1){
    const elapsed=Math.min(65,now-last)
    const old=time.current
    time.current=(old+elapsed/2600)%3
@@ -65,7 +66,7 @@ useEffect(()=>{if(!play||!visible)return;let frame,last
  frame=requestAnimationFrame(tick)
  return()=>cancelAnimationFrame(frame)},[play,visible])
 let step=Math.floor(t)
-return <div ref={ref} className="player">{id<5?ready?<Viewer driver={driver} id={id} value={t} fallback={<Diagram id={id} t={t}/>}/>:<div className="stageReserve"/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={()=>setPlay(!play)}>{play?'Ⅱ Pause':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);time.current=i+.78;driver.current?.(time.current);setT(time.current)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
+return <div ref={ref} className="player">{id<5?ready?<Viewer driver={driver} id={id} value={time.current} fallback={<Diagram id={id} t={t}/>}/>:<div className="stageReserve"/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={()=>setPlay(!play)}>{play?'Ⅱ Pause':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);time.current=i+.78;driver.current?.(time.current);setT(time.current)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
 }
 export default function Guide({d,industry=false}){
 const [open,set]=useState(-1)
@@ -78,3 +79,4 @@ const active=open===i,key=(industry?'industry':'service')+i
 return <div key={key} className={'entry '+(active?'expanded':'')}><div className="serviceRow"><button className="row" aria-expanded={active} aria-controls={key} onClick={e=>{let target=e.currentTarget;set(active?-1:i);if(!active)requestAnimationFrame(()=>{if(target.getBoundingClientRect().top<0)target.scrollIntoView({block:'start',behavior:'instant'})})}}>{industry?title:<span className="serviceGoal">{d['need'+(i+1)]}<span>{title}</span></span>}<span aria-hidden="true">{active?'−':'+'}</span></button>{!industry&&<a href={'/services/'+slugs[i]+'/'} aria-label={'Explore '+title}>Details ↗</a>}</div>
 <div hidden={!active} id={key}>{active&&<div className="explain"><div><small>{industry?'EXAMPLE':'HOW IT WORKS'}</small><h3>{guides[id][0]}</h3>{!industry&&<p>{d['detail'+(i+1)]}</p>}<ol>{guides[id].slice(1).map(s=><li key={s}>{s}</li>)}</ol></div><Player id={id}/></div>}</div></div>
 })}</div>}
+

@@ -1,30 +1,26 @@
 <style>
-html,body{margin:0}
-#fabrication{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;pointer-events:none;animation:afExit .36s 1.26s forwards}
-#fabrication:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#123349,#061422 70%);animation:afExit .46s 1.12s forwards}
-#fabrication svg{width:min(36vw,174px);overflow:visible;position:relative}
-#fabrication .metal{animation:deposit 1s .08s cubic-bezier(.45,0,.25,1) both}
-#fabrication .beam{animation:laser 1s .08s cubic-bezier(.45,0,.25,1) both}
-@keyframes afExit{to{opacity:0;visibility:hidden}}
-@keyframes deposit{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
-@keyframes laser{0%{transform:translateY(124px);opacity:0}15%,80%{opacity:1}100%{opacity:0;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){#fabrication{display:none}}
+#fabrication{display:none;position:fixed;inset:0;z-index:10000;pointer-events:none;place-items:center;overflow:hidden}
+html.af-printing #fabrication{display:grid}
+html.af-printing header>a:first-child{visibility:hidden}
+#fabrication .af-back{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 48%,#23485c 0%,#10283a 48%,#081724 100%);will-change:opacity}
+#fabrication .af-cell{position:relative;width:min(66vw,420px);isolation:isolate;will-change:transform}
+#fabrication .af-bed{position:absolute;inset:-27px -35px;border:1px solid #7bafc44d;border-radius:5px;background:repeating-linear-gradient(0deg,transparent 0 19px,#6a9aba16 19px 20px),repeating-linear-gradient(90deg,transparent 0 19px,#6a9aba16 19px 20px),#0d2436;box-shadow:0 15px 50px #0005;z-index:-1}
+#fabrication .af-logo{display:block;width:100%;height:auto;clip-path:inset(100% 0 0);animation:afDeposit 1.15s linear .12s both;will-change:clip-path}
+#fabrication .af-tool{position:absolute;left:0;bottom:0;width:100%;height:3px;background:#43d9ff;box-shadow:0 0 12px #30caff;animation:afTraverse 1.15s linear .12s both;will-change:transform}
+#fabrication .af-tool:after{content:"";position:absolute;width:31px;height:28px;left:0;bottom:1px;background:linear-gradient(90deg,#27394b,#b7c6d0 35%,#5c7586 65%,#263c50);clip-path:polygon(0 0,100% 0,100% 55%,62% 75%,55% 100%,45% 100%,38% 75%,0 55%);animation:afNozzle .23s linear .12s 5 alternate both}
+#fabrication .af-hint{position:absolute;top:calc(100% + 50px);left:0;width:100%;text-align:center;color:#a4c5d3;font:10px monospace;letter-spacing:.16em}
+@keyframes afDeposit{to{clip-path:inset(0)}}
+@keyframes afTraverse{to{bottom:100%}}
+@keyframes afNozzle{to{left:calc(100% - 31px)}}
+@media(prefers-reduced-motion:reduce){#fabrication{display:none!important}html.af-printing header>a:first-child{visibility:visible}}
 </style>
 <div id="fabrication" aria-hidden="true">
 <script>
-try{
-if(location.pathname!=='/'||location.hash||sessionStorage.afFirst||matchMedia('(prefers-reduced-motion: reduce)').matches)document.currentScript.parentElement.style.display='none'
-else sessionStorage.afFirst=1
-}catch{}
+if(location.pathname==='/'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ document.documentElement.classList.add('af-printing')
+ window.afPrintStart=performance.now()
+ window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},4200)
+}
 </script>
-<svg viewBox="0 0 160 124" fill="none">
-<defs>
-<path id="afMark" d="M67 17H95L143 105H65L79 81H103ZM49 54H76L47 105H20Z"/>
-<linearGradient id="titaniumAF" x2=".9" y2=".4"><stop stop-color="#057fbc"/><stop offset=".38" stop-color="#92f4ff"/><stop offset=".56" stop-color="#09b8f7"/><stop offset="1" stop-color="#007eb6"/></linearGradient>
-<pattern id="afLayer" width="160" height="2" patternUnits="userSpaceOnUse"><path d="M0 0H160" stroke="#0c324f" stroke-width=".45"/></pattern>
-</defs>
-<use href="#afMark" stroke="#69cbf3" stroke-width=".65"/>
-<use href="#afMark" fill="url(#afLayer)"/>
-<g class="metal"><use href="#afMark" fill="#00557c" y="3"/><use href="#afMark" fill="url(#titaniumAF)"/><use href="#afMark" fill="url(#afLayer)"/></g>
-<g class="beam" stroke="#90f7ff"><path d="M8 0H152" stroke-width="5" opacity=".13"/><path d="M8 0H152"/></g>
-</svg></div>
+<div class="af-back"></div><div class="af-cell"><div class="af-bed"></div><img class="af-logo" src="/logo.jpg" alt="" fetchpriority="high"><div class="af-tool"></div><div class="af-hint">ADDITIVE MANUFACTURING</div></div>
+</div>

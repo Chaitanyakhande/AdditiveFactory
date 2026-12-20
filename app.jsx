@@ -73,14 +73,14 @@ function Model(){
 const ref=useRef(),[mode,set]=state(0)
 const instance=useRef()
 effect(()=>{
- const io=new IntersectionObserver(([entry])=>{
-  if(entry.isIntersecting){instance.current=mount(ref.current,0);io.disconnect()}
- },{rootMargin:'120px'})
- io.observe(ref.current)
- return()=>{io.disconnect();instance.current?.dispose()}
+ let visible=false,disposed=false,job=0
+ const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,0)})}
+ const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;start()},{rootMargin:'0px'})
+ io.observe(ref.current);window.addEventListener('afprintend',start)
+ return()=>{disposed=true;cancelAnimationFrame(job);io.disconnect();window.removeEventListener('afprintend',start);instance.current?.dispose()}
 },[])
 effect(()=>instance.current?.setMode(mode),[mode])
-return <aside><canvas tabIndex="0" aria-label="3D knot. Drag or use arrow keys to rotate." ref={ref}/><div className="tools"><small>↔ DRAG TO TURN</small><button onClick={()=>set(1-mode)}>{mode?'Solid':'Show lines'} ◇</button></div></aside>}
+return <aside><canvas tabIndex="0" aria-label="3D knot. Drag or use arrow keys to rotate." className="heroModel" ref={ref}/><div className="tools"><small>↔ DRAG TO TURN</small><button onClick={()=>set(1-mode)}>{mode?'Solid':'Show lines'} ◇</button></div></aside>}
 function Contact({d,material,select,current}){
 const [model,setModel]=state(null)
 const [msg,set]=state('')
@@ -88,8 +88,8 @@ return <form onSubmit={async e=>{e.preventDefault();let f=e.target;set('Sending�
 <p>This form is a demo. It saves your details in this browser only. For a real quote, use the email, phone or WhatsApp link on this page.</p><label>Which service do you need?<select name="service" defaultValue={current>=0?d["service"+(current+1)]:"Help me choose"}><option>Help me choose</option>{[1,2,3,4,5].map(i=><option key={i} value={d['service'+i]}>{d['service'+i]} — {d['need'+i]}</option>)}<option>Smoothing, colouring or assembly</option><option>Multiple services</option></select></label><QuoteFields material={material} select={select} model={model} setModel={setModel} demo={true}/><label>Email<input type="email" required name="email" placeholder="you@company.com"/></label><label>What would you like to make?<textarea required name="message" maxLength="3000" placeholder="For example, I need 15 tree ornaments about 7 cm tall by 20 December. They should be light enough to hang on a branch."/></label><button className="cta" disabled={model?.error||model?.loading||msg==='Sending…'}>Save demo enquiry</button><p role="status">{msg}</p></form>}
 function Site(){
 const [material,select]=state('Help me choose')
-const [d,set]=state(),[open,toggle]=state(false)
-effect(()=>{api('site').then(set).catch(()=>set(false))},[])
+const [d,set]=state(()=>siteCopy(seed)),[open,toggle]=state(false)
+effect(()=>{api('site').then(set).catch(()=>{})},[])
 const {path,current}=useRoute(d)
 if(!d)return d===false?'Unable to load website. Please reload.':logo
 return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Workshop</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
@@ -99,3 +99,4 @@ return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false
 <section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From your first message to delivery</h3><p>{d.workflow}</p></section>
 </>}<Gallery site={d} api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>Tell us what you want to make, how big it should be and how many you need. A rough description is enough to start. You can leave the service and material set to “Help me choose”.</p><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact current={current} d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)
+

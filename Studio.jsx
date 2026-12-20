@@ -18,7 +18,7 @@ function bracket(){
  const s=new T.Shape()
  s.moveTo(-1,-.7);s.lineTo(1,-.7);s.lineTo(1,-.34);s.lineTo(.46,.58);s.absarc(0,.35,.515,.46,Math.PI-.46,false);s.lineTo(-1,-.34);s.closePath()
  const h=new T.Path();h.absarc(0,.35,.26,0,Math.PI*2,true);s.holes.push(h)
- return new T.ExtrudeGeometry(s,{depth:.58,bevelThickness:.04,bevelSize:.04,bevelSegments:4,curveSegments:48}).translate(0,0,-.29)
+ return new T.ExtrudeGeometry(s,{depth:.58,bevelThickness:.04,bevelSize:.04,bevelSegments:3,curveSegments:28}).translate(0,0,-.29)
 }
 export function decodePreview(buffer){
  const [count,solid,wire]=new Uint32Array(buffer,0,3)
@@ -92,7 +92,7 @@ function assemble(world,id,shape,webgl){
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:c===steel?.48:.07,roughness:.42,side:T.DoubleSide}))
  world.add(m);m.position.set(x,y,z);return m}
  const box=(x,y,z,w,h,d,c=steel)=>add(new RoundedBoxGeometry(w,h,d,2,.035),c,x,y,z)
- const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,42),c,x,y,z)
+ const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,28),c,x,y,z)
  if(id===6){
  let group=shape.clone(true)
  group.traverse(m=>{
@@ -214,7 +214,7 @@ function assemble(world,id,shape,webgl){
    const s=1+.18*(1-phase(t,0,.81))
    floors.forEach((g,j)=>{
     const u=phase(t,.55+j*.245,1.17+j*.245)
-    g.scale.set(s,1,s);g.position.y=-.76+j*.319+(.46+j*.065)*(1-u)
+    g.scale.set(s,1,s);g.position.y=-.76+j*.319+(.46+j*.16)*(1-u)
     g.rotation.y=(1-u)*.18
    })
    roof.position.y=.87+.49*(1-phase(t,2.02,2.54))
@@ -242,15 +242,17 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  const canvas=ref.current;if(!canvas)return
  let r
  try{
- const context=canvas.getContext('webgl2',{antialias:true,alpha:true})
+ const context=canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:"high-performance"})
  if(!context&&driver){fail(true);return}
- r=context?new T.WebGLRenderer({canvas,context,antialias:true,alpha:true}):software(canvas)
+ r=context?new T.WebGLRenderer({canvas,context,antialias:false,alpha:true}):software(canvas)
  }catch{fail(true);return}
  onRenderer?.(!!r.isWebGLRenderer)
- r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.5))
+ r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,1.15))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
- cam.position.set(3.5,id===5?4.8:2.75,id===5?4.2:6.2);cam.lookAt(0,0,0)
+ cam.position.set(3.5,id===5?4.8:2.75,id===5?5.5:6.2);cam.lookAt(0,0,0)
  const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
+ const wheel=e=>{if(!e.ctrlKey)e.stopImmediatePropagation()}
+ canvas.addEventListener('wheel',wheel,{capture:true,passive:true})
  const world=new T.Group();scene.add(world,new T.HemisphereLight(0xffffff,0x779abb,1.85))
  for(const p of [[4,7,4,2.4],[-4,3,-4,3],[-3,1,4,.8]]){let light=new T.DirectionalLight(0xffffff,p[3]);light.position.set(...p);scene.add(light)}
  if(id===6&&scan){
@@ -288,12 +290,12 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
   }
   sweep=requestAnimationFrame(reveal)
  }
- return()=>{cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null;if(driver)driver.current=null}
+ return()=>{cancelAnimationFrame(sweep);cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('wheel',wheel,true);orbit.dispose();world.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});r.dispose();update.current=null;if(driver)driver.current=null}
  },[id,shape,scan])
  useEffect(()=>switchMode.current?.(wire),[wire,id,shape])
  useEffect(()=>update.current?.(value),[value])
  if(failed)return fallback||<p>Enable WebGL for the 3D preview.</p>
- return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to turn · Pinch or scroll to zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
+ return <div className="viewport"><canvas ref={ref} aria-label="Interactive model. Drag to rotate and pinch or scroll to zoom."/><div><span>Drag to turn · Pinch or Ctrl + scroll to zoom</span><button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button></div></div>
 }
 export function Materials({select}){
  const [idx,set]=useState(0),m=materials[idx],el=useRef()
@@ -353,3 +355,4 @@ export async function quoteData(form,model,demo){
  }
  return data
 }
+

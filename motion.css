@@ -9,3 +9,11 @@ main:focus{outline:none}
 @keyframes projectLift{from{opacity:.25;transform:perspective(900px) rotateX(7deg) translateY(24px);clip-path:inset(18% 0 0)}to{opacity:1;transform:none;clip-path:inset(0)}}
 }
 .stageReserve{aspect-ratio:1.5;margin-bottom:56px}
+
+.heroModel:not(.modelReady){background:url(/poster.jpg) center/contain no-repeat}
+.stageReserve{border-radius:14px;background:radial-gradient(ellipse at 50% 55%,#265575,#10283e 77%)}
+@media(prefers-reduced-motion:no-preference){
+.serviceHero>div:first-child{animation:none}
+.portfolio.arrived .tile{animation:afTile .35s var(--delay) cubic-bezier(.2,.7,.25,1) both}
+@keyframes afTile{from{opacity:.6;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+}
