@@ -14,6 +14,7 @@ const materials=[
  ['ABS','FDM','For a full-size test piece','ABS is a rigid plastic. Try it for a device case to check whether the lid closes and the screws line up. You may see thin lines from the printing process.',0x536277,.62],
  ['Polyurethane','Vacuum casting','For matching copies','Polyurethane is a plastic we pour into a mould. Depending on the type, the copy can feel firm like a case or flexible like a grip.',0xff9856,.34]
 ]
+export const quoteMaterials=materials.map(([name])=>name)
 const blue=0x09b8f7,steel=0x9bb5c9,ink=0x284768
 function bracket(){
  const s=new T.Shape()
@@ -395,8 +396,9 @@ return <><div className="qfields"><label>Material<select name="material" value={
 {model&&<div className="attachment">{model.loading?'Reading model…':model.error?<p role="alert">{model.reason}</p>:<><Viewer id={6} shape={model.obj} value={0}/><p>{model.triangles.toLocaleString("en-US")} triangles · Overall size · {model.dimensions}</p><label>Which unit did you use for the design?<select name="units"><option>mm</option><option>cm</option><option>in</option><option>m</option></select></label></>}<button type="button" onClick={()=>{seq.current++;input.current.value='';setModel(null)}}>Remove file ×</button></div>}</>}
 export async function quoteData(form,model,demo){
  const data=Object.fromEntries(new FormData(form))
+ delete data.quoteChoice
  if(demo&&model?.file)data.localFile=model.file
- data.service=[data.service,data.material===data.service?null:data.material,'Qty '+data.quantity,model?.file&&model.file.name+' · '+model.dimensions+' '+data.units].filter(Boolean).join(' / ')
+ data.service=[data.service,data.material===data.service?null:data.material,'Qty '+data.quantity,data.finish&&data.finish!=='Help me choose'?'Finish: '+data.finish:null,data.deadline?'Deadline: '+data.deadline:null,model?.file&&model.file.name+' · '+model.dimensions+' '+data.units].filter(Boolean).join(' / ')
  if(!demo&&model?.file){
  data.filename=model.file.name
  data.payload=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Read error'));reader.readAsDataURL(model.file)})

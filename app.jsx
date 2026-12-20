@@ -4,7 +4,8 @@ import {Gallery,localMedia} from './Media'
 import {useRoute} from './Motion'
 import Service from './Services'
 import Dashboard from './Dashboard'
-import {Materials,QuoteFields,quoteData} from './Studio'
+import {Materials} from './Studio'
+import QuoteSection from './Quote'
 import Facility from './Facility'
 import Guide from './Guide'
 import React,{useState as state,useEffect as effect,useRef} from 'react'
@@ -82,11 +83,6 @@ effect(()=>{
 },[])
 effect(()=>instance.current?.setMode(mode),[mode])
 return <aside className="knotHero"><canvas tabIndex={available?0:-1} aria-label="3D knot forming from two curved tubes. Drag or use arrow keys to rotate, pinch or use plus and minus to zoom, Home to reset." className="heroModel" ref={ref}/>{available&&<div className="knotTools"><div className="knotModes" role="group" aria-label="Knot viewing mode">{['CAD','Layers','Finished'].map((label,i)=><button key={label} aria-pressed={mode===i} onClick={()=>set(i)}>{label}</button>)}</div><div className="knotActions"><small className="knotHint"><span className="desktopOrbitHint">Drag to rotate · Ctrl + scroll to zoom</span><span className="mobileOrbitHint">Drag to rotate · Pinch to zoom</span></small><div className="knotViewActions"><button className="knotReset" onClick={()=>instance.current?.resetView()} aria-label="Reset knot view">Reset view</button><button className="knotReplay" aria-label="Replay knot formation" onClick={()=>{set(2);instance.current?.replay()}}>↻ Replay</button></div></div></div>}</aside>}
-function Contact({d,material,select,current}){
-const [model,setModel]=state(null)
-const [msg,set]=state('')
-return <form onSubmit={async e=>{e.preventDefault();let f=e.target;set('Sending…');try{await api('contact',await quoteData(f,model,true));f.reset();setModel(null);select('Help me choose');set('Demo enquiry saved to this browser only.')}catch(err){set(err.message)}}}>
-<p>This form is a demo. It saves your details in this browser only. For a real quote, use the email, phone or WhatsApp link on this page.</p><label>Which service do you need?<select name="service" defaultValue={current>=0?d["service"+(current+1)]:"Help me choose"}><option>Help me choose</option>{[1,2,3,4,5].map(i=><option key={i} value={d['service'+i]}>{d['service'+i]} — {d['need'+i]}</option>)}<option>Smoothing, colouring or assembly</option><option>Multiple services</option></select></label><QuoteFields material={material} select={select} model={model} setModel={setModel} demo={true}/><label>Email<input type="email" required name="email" placeholder="you@company.com"/></label><label>What would you like to make?<textarea required name="message" maxLength="3000" placeholder="For example, I need 15 tree ornaments about 7 cm tall by 20 December. They should be light enough to hang on a branch."/></label><button className="cta" disabled={model?.error||model?.loading||msg==='Sending…'}>Save demo enquiry</button><p role="status">{msg}</p></form>}
 function Site(){
 const [material,select]=state('Help me choose')
 const [d,set]=state(()=>siteCopy(seed)),[open,toggle]=state(false)
@@ -98,6 +94,6 @@ return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false
 <section id="services"><small>01 / SERVICES</small><h2>What do you need?</h2><p>Choose the closest example to see how it works. If you’re unsure, <a className="helpLink" href="#contact">describe your idea</a> and we’ll help you choose.</p><Guide d={d}/></section>
 <Facility d={d}/><Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>What people make</h2><p>Choose an industry to see an example, from a toy car with moving wheels to a model of a room.</p><Guide d={d} industry/></section>
 <section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From your first message to delivery</h3><p>{d.workflow}</p></section>
-</>}<Gallery site={d} api={api} page={current}/><section id="contact"><div><small>04 / CONTACT</small><h2>Get a quote</h2><p>Tell us what you want to make, how big it should be and how many you need. A rough description is enough to start. You can leave the service and material set to “Help me choose”.</p><p>{d.timing}</p><p>{d.location}</p><a href={'mailto:'+d.email}>{d.email}</a><a href={'tel:'+d.phone.replace(/[^+0-9]/g,'')}>{d.phone}</a><a href={'https://wa.me/'+d.phone.replace(/[^0-9]/g,'')}>WhatsApp ↗</a></div><Contact current={current} d={d} material={material} select={select}/></section></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
+</>}<Gallery site={d} api={api} page={current}/><QuoteSection current={current} d={d} material={material} select={select} demo={true} submit={data=>api('contact',data)}/></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)
 

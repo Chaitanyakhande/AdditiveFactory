@@ -1,0 +1,166 @@
+/* Quotation workspace — scoped so the rest of the site keeps its layout. */
+#contact.quoteSection{
+ display:grid;grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr);
+ grid-template-areas:"intro work" "sidebar work";grid-template-rows:auto 1fr;
+ align-items:start;gap:26px clamp(28px,5vw,80px);padding:clamp(48px,6vw,100px) 7vw;
+ background:radial-gradient(ellipse at 0% 0%,#1d3c53 0,transparent 56%),#11273d;
+ color:#f6fbfd
+}
+#contact.quoteSection>div{width:auto;margin:0;min-width:0}
+.quoteIntro{grid-area:intro}
+.quoteIntro>small{color:#c4e8f3}
+#contact .quoteIntro h2{font-size:clamp(44px,5.4vw,84px);margin:20px 0 18px;line-height:1.03}
+#contact .quoteIntro>p{font-size:17px;color:#cbdfe9;line-height:1.65;margin:0}
+.quoteDemo{display:grid;gap:5px;border-left:2px solid #23bde6;padding:11px 0 11px 14px;margin-top:22px;color:#b9d1de;font-size:12px;line-height:1.65}
+.quoteDemo strong{color:#eaf8ff;font-size:13px}
+#contact .quoteDemo a{display:inline;padding:0;font-size:inherit;text-decoration:underline;text-underline-offset:2px;color:#7adfff}
+#contact form.quoteWorkspace{grid-area:work;width:100%;max-width:none;min-width:0;margin:0;padding:clamp(18px,3vw,35px);background:#f7fafb;color:#14293c;border:1px solid #dae6ec;border-radius:18px;box-shadow:0 18px 50px #07192930;isolation:isolate;align-self:start}
+.quoteProgress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:0 0 21px;border-bottom:1px solid #d6e1e7;margin-bottom:24px}
+.quoteProgressItem{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#647985;min-width:0;position:relative}
+.quoteProgressItem:not(:last-child):after{content:'';height:1px;background:#d3dfe5;flex:1;min-width:5px}
+.quoteStepDot{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid #c7d5df;border-radius:50%;font:700 12px Montserrat,sans-serif;color:#536b7a;background:#eef3f6}
+.quoteProgressItem.active{color:#0c2840}
+.quoteProgressItem.active .quoteStepDot{background:#112c42;color:white;border-color:#112c42;box-shadow:0 0 0 3px #bdebf6}
+.quoteProgressItem.complete{color:#17627b}.quoteProgressItem.complete .quoteStepDot{background:#d2f1f6;color:#086782;border-color:#9ddce9}
+.quotePanel{min-width:0;animation:quotePanelIn .22s ease-out both}
+@keyframes quotePanelIn{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none}}
+#contact .quotePanel>h3{font-size:clamp(23px,2.4vw,32px);font-weight:700;letter-spacing:-.045em;line-height:1.15;margin:0 0 8px;scroll-margin-top:20px}
+.quotePanel>h3:focus{outline:none}
+#contact .quoteLead{font-size:14px;line-height:1.55;color:#59707f;margin:0 0 24px}
+.quoteServices{border:0;padding:0;margin:0 0 20px;min-width:0}
+.quoteServices legend,#contact .quotePanel>label,#contact .quoteFieldsRow>label,#contact .quoteDimensions label{font-size:13px;font-weight:700;color:#153044;line-height:1.4;display:block;margin:0}
+.quoteServices legend{margin-bottom:9px;padding:0}
+.quoteServiceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.quoteOption{display:grid;grid-template-columns:34px minmax(0,1fr) 16px;align-items:center;gap:9px;position:relative;min-width:0;min-height:80px;padding:11px;border:1px solid #d9e4e9;border-radius:11px;background:#fff;cursor:pointer;transition:border-color .16s,box-shadow .16s,background .16s}
+.quoteOption:hover{border-color:#6eb8cc}
+.quoteOption:has(input:checked){border-color:#079ac0;background:#edfaff;box-shadow:0 0 0 1px #079ac0}
+.quoteOption:has(input:focus-visible){outline:2px solid #007c9e;outline-offset:2px}
+#contact .quoteOption input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;clip-path:inset(50%)}
+.quoteOptionCopy{display:grid;gap:4px;min-width:0}
+.quoteOptionCopy strong{font-size:12px;line-height:1.32;overflow-wrap:anywhere}
+.quoteOptionCopy>span{font-size:10.5px;line-height:1.37;color:#647a87;font-weight:500;overflow-wrap:anywhere}
+.quoteRadio{display:grid;place-items:center;width:16px;height:16px;border:1px solid #b1c3cc;border-radius:50%;background:white}
+.quoteOption:has(input:checked) .quoteRadio{border-color:#087fa3}
+.quoteOption:has(input:checked) .quoteRadio:after{content:'';width:8px;height:8px;background:#0799bf;border-radius:50%}
+.quoteServiceIcon{position:relative;display:grid;place-items:center;width:34px;height:34px;color:#137897;border:1px solid #dcebef;background:#f1f7f9;border-radius:8px}
+.quoteServiceIcon:before,.quoteServiceIcon:after,.quoteServiceIcon i{position:absolute;content:'';display:block}
+.quoteServiceIcon.help:before{content:'?';font-size:21px;font-weight:700;line-height:1}
+.quoteServiceIcon.print:before{width:15px;height:15px;border:1.5px solid currentColor;border-radius:2px;top:7px}
+.quoteServiceIcon.print:after{width:13px;height:1.5px;background:currentColor;top:13px;box-shadow:0 4px currentColor,0 8px currentColor}
+.quoteServiceIcon.cast:before{width:17px;height:15px;border:1.5px solid currentColor;border-radius:3px}
+.quoteServiceIcon.cast:after{width:1.5px;height:15px;background:currentColor;left:16px}
+.quoteServiceIcon.scan:before{width:16px;height:16px;border:1.5px dashed currentColor;border-radius:2px}
+.quoteServiceIcon.scan:after{width:18px;height:1.5px;background:currentColor}
+.quoteServiceIcon.building:before{width:14px;height:19px;border:1.5px solid currentColor;top:6px}
+.quoteServiceIcon.building:after{width:10px;height:1.5px;background:currentColor;top:11px;box-shadow:0 4px currentColor,0 8px currentColor}
+.quoteServiceIcon.fixture:before{width:17px;height:13px;border:1.5px solid currentColor;transform:rotate(-25deg);border-radius:2px}
+.quoteServiceIcon.fixture:after{width:5px;height:5px;border:1.5px solid currentColor;border-radius:50%}
+.quoteServiceIcon.finish:before{width:15px;height:15px;border:1.5px solid currentColor;transform:rotate(45deg);border-radius:2px}
+.quoteServiceIcon.finish:after{width:1.5px;height:7px;background:currentColor;top:4px;right:6px}
+.quoteServiceIcon.multiple:before{width:13px;height:13px;border:1.5px solid currentColor;transform:translate(-3px,-3px);border-radius:2px}
+.quoteServiceIcon.multiple:after{width:13px;height:13px;border:1.5px solid currentColor;transform:translate(3px,3px);border-radius:2px;background:#f1f7f9}
+.quoteFieldsRow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(85px,1fr);gap:13px}
+.quoteFieldNote{font-size:11px;font-weight:500;color:#697f8b;margin-left:3px}
+#contact .quoteWorkspace select,#contact .quoteWorkspace input:not([type=hidden]):not([type=radio]):not([type=file]),#contact .quoteWorkspace textarea{
+ width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:12px 13px;margin:7px 0 17px;border:1px solid #c9d8e0;border-radius:8px;background:#fff;color:#142b3d;min-height:46px;font:500 14px Montserrat,sans-serif
+}
+#contact .quoteWorkspace select:focus,#contact .quoteWorkspace input:focus,#contact .quoteWorkspace textarea:focus{outline-color:#0a8cbb;outline-offset:1px}
+#contact .quoteWorkspace textarea{min-height:115px;resize:vertical;line-height:1.55}
+#contact .quoteWorkspace input[type=date]{appearance:auto;color-scheme:light}
+.quoteActions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:19px;margin-top:5px;border-top:1px solid #dbe5e9}
+.quoteActionHint{font:12px 'Roboto Mono',monospace;color:#647986}
+.quotePrimary,.quoteBack,.quoteChoose{min-height:46px;border-radius:8px;font-weight:700;font-size:13px;line-height:1.35;padding:12px 18px;cursor:pointer}
+.quotePrimary{background:#08b5e6;color:#102b40;border:1px solid #08a6d3}
+.quotePrimary:hover{background:#4dd1f5;border-color:#4dd1f5}
+.quoteBack{background:transparent;color:#355466;border:1px solid #c9d8df}
+.quoteBack:hover{background:#e8f1f4}
+.quoteSidebar{grid-area:sidebar;display:grid;gap:22px}
+.quoteSummary{border:1px solid #456276;background:#193449aa;border-radius:12px;padding:18px 20px;color:#e8f3f7}
+#contact .quoteSummary h3,#contact .quoteDirect h3{margin:0 0 13px;font-size:16px;letter-spacing:-.02em;line-height:1.3}
+.quoteSummary dl{margin:0;display:grid;gap:0}
+.quoteSummary dl>div{display:grid;grid-template-columns:minmax(70px,.7fr) minmax(0,1fr);gap:7px;padding:9px 0;border-top:1px solid #45627655;align-items:baseline;font-size:12px;line-height:1.45}
+.quoteSummary dl>div:first-child{border-top:0;padding-top:0}
+.quoteSummary dt{color:#a6c0ce}.quoteSummary dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.quoteSummaryCompact{display:none;background:#eef5f7;color:#183347;border-color:#cfdee5;padding:14px;margin:0 0 14px}
+.quoteSummaryCompact dt{color:#536c7b}
+.quoteSummaryCompact dl>div{border-color:#c9d9df}
+.quoteDirect{padding:2px 0;scroll-margin-top:16px}
+#contact .quoteDirect p{color:#c4d9e3;font-size:13px;line-height:1.65;margin:0 0 13px}
+#contact .quoteDirect .quoteLocation{color:#a9c4d1;font:11px 'Roboto Mono',monospace;margin-bottom:6px}
+.quoteContactLinks{display:grid;gap:0}
+#contact .quoteContactLinks a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;border-top:1px solid #375469;padding:10px 0;color:#b9d6e4;font-size:11px}
+#contact .quoteContactLinks a>span:first-child{grid-column:1}
+#contact .quoteContactLinks a>strong{grid-column:1;grid-row:2;font-size:13px;color:#7fe0fc;overflow-wrap:anywhere}
+#contact .quoteContactLinks a>span:last-child{grid-column:2;grid-row:1 / 3;font-size:16px;color:#8acde0}
+#contact .quoteContactLinks a:hover>strong{text-decoration:underline;text-underline-offset:3px}
+#contact .quoteNativeFile{display:none}
+.quoteDrop{position:relative;display:grid;justify-items:center;align-content:center;gap:9px;min-height:190px;border:1.5px dashed #94b6c5;border-radius:12px;background:radial-gradient(ellipse at center,#f8fdff,#eaf3f6);padding:21px;text-align:center;overflow:hidden;transition:background .2s,border-color .2s,box-shadow .2s}
+.quoteDrop.dragging{border-color:#009ec6;background:#dff8ff;box-shadow:0 0 0 2px #09b8f740}
+.quoteDrop.dragging:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,#a8ecff55,transparent 65%);animation:quoteTrace 1.15s infinite}
+@keyframes quoteTrace{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.quoteDrop>strong{font-size:15px;line-height:1.35;color:#14394d}
+.quoteDrop>span:not(.quoteUploadGlyph){font-size:12px;color:#5f7682}
+.quoteUploadGlyph{display:grid;place-items:center;width:42px;height:42px;border:1px solid #b8dbe5;background:#e4f4f8;border-radius:10px;color:#0784a9;font:700 26px Montserrat,sans-serif}
+.quoteChoose{background:#fff;color:#12657c;border:1px solid #a7c6d1;position:relative;z-index:1}
+.quoteChoose:hover{border-color:#048eaf;background:#f5fcfe}
+.quoteFileInfo{display:flex;align-items:center;gap:11px;padding:12px 0;min-width:0}
+.quoteFileInfo>div{display:grid;gap:5px;min-width:0;flex:1}
+.quoteFileInfo strong{font-size:13px;overflow-wrap:anywhere}
+.quoteFileInfo>div>span{font-size:11px;color:#66808e}
+.quoteFileInfo button,.quoteError button{min-height:44px;font-size:12px;color:#086b8c;text-decoration:underline;text-underline-offset:2px;padding:7px 4px;flex-shrink:0}
+.quoteSpinner{width:19px;height:19px;flex-shrink:0;border:2px solid #b7d7e0;border-top-color:#078ab4;border-radius:50%;animation:quoteSpin .8s linear infinite}
+@keyframes quoteSpin{to{transform:rotate(360deg)}}
+.quotePreview{margin-top:12px;min-width:0}
+.quotePreviewModes{display:flex;gap:5px;padding:4px;border:1px solid #c8dae1;background:#edf3f5;border-radius:8px;width:max-content;max-width:100%;margin-bottom:9px}
+.quotePreviewModes button{font-size:12px;font-weight:700;border-radius:5px;min-height:36px;padding:6px 13px;color:#365768}
+.quotePreviewModes button[aria-pressed=true]{background:#17394e;color:#fff}
+.quotePreview .viewport{border-radius:11px;overflow:hidden;background:radial-gradient(ellipse,#254761,#132b42);color:white}
+.quotePreview .viewport canvas{aspect-ratio:1.6;touch-action:pan-y}
+.quotePreview .viewport>div{padding:6px 10px 10px;gap:8px;flex-wrap:wrap}
+.quotePreview .viewport>div button{min-height:44px}
+.quoteDimensions{display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;gap:10px;margin:13px 0 0}
+.quoteDimensions>div{display:grid;gap:5px;min-width:0}
+.quoteDimensions>div span{font-size:11px;color:#5b7481}
+.quoteDimensions>div strong{font:600 13px 'Roboto Mono',monospace;overflow-wrap:anywhere}
+#contact .quoteFileHelp{border-color:#d2e1e7;padding:13px 0;margin-top:14px}
+#contact .quoteFileHelp summary{font-size:12px;font-weight:700;color:#315b70}
+#contact .quoteFileHelp p{font-size:12px;line-height:1.65;color:#596f7b;margin:10px 0 0}
+#contact .quoteError{border:1px solid #efc1b8;border-radius:8px;background:#fff3ef;color:#8e392b;padding:10px 12px;margin:12px 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#contact .quoteError p{font-size:12px;line-height:1.6;margin:5px 0}
+#contact .quoteNotice{font-size:12px;color:#617482;line-height:1.55;margin:0 0 10px}
+.quoteSuccess{text-align:center;min-height:300px;display:grid;justify-items:center;align-content:center;gap:12px;padding:28px 0}
+.quoteSuccessMark{display:grid;place-items:center;border-radius:50%;width:54px;height:54px;background:#d4f4f2;color:#137c7a;font-size:27px}
+#contact .quoteSuccess p{font-size:14px;color:#567080;max-width:350px;margin:0 0 8px}
+@media(max-width:1000px) and (min-width:801px){
+ #contact.quoteSection{grid-template-columns:minmax(210px,.66fr) minmax(0,1.34fr);padding:55px 5vw;gap:22px 26px}
+ .quoteOption{grid-template-columns:minmax(0,1fr) 16px;gap:5px;min-height:75px}
+ .quoteServiceIcon{display:none}
+}
+@media(max-width:800px){
+ #contact.quoteSection{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "work" "sidebar";grid-template-rows:auto auto auto;gap:21px;padding:48px 5vw 38px}
+ #contact .quoteIntro h2{font-size:clamp(39px,9.5vw,56px);margin:15px 0 12px}
+ #contact .quoteIntro>p{font-size:15px;line-height:1.55}
+ .quoteDemo{margin-top:15px}
+ #contact form.quoteWorkspace{padding:18px 15px;border-radius:14px}
+ .quoteProgress{gap:6px;margin-bottom:20px;padding-bottom:16px}
+ .quoteProgressItem{font-size:11px;gap:5px}
+ .quoteStepDot{width:24px;height:24px;flex-basis:24px;font-size:11px}
+ .quoteProgressItem:not(:last-child):after{min-width:0}
+ .quoteServiceGrid{gap:8px}
+ .quoteOption{padding:10px;grid-template-columns:minmax(0,1fr) 16px;align-items:start;gap:6px;min-height:86px}
+ .quoteServiceIcon{grid-column:1;grid-row:1;width:28px;height:28px;transform:scale(.9);transform-origin:left top}
+ .quoteOptionCopy{grid-column:1 / -1;grid-row:2}
+ .quoteRadio{grid-column:2;grid-row:1;align-self:center}
+ .quoteOptionCopy strong{font-size:12px}
+ .quoteOptionCopy>span{font-size:10.5px}
+ .quoteSidebar>.quoteSummary{display:none}
+ .quoteSummaryCompact{display:block}
+ .quoteDirect{padding:6px 3px}
+ .quoteActions{padding-top:15px}
+ .quotePrimary,.quoteBack,.quoteChoose{padding:12px 13px}
+ .quoteBack{flex:0 0 auto}
+ .quotePrimary{min-width:0;overflow-wrap:anywhere}
+ .quoteDrop{min-height:175px}
+}
+@media(max-width:340px){.quoteProgressItem{font-size:10px}.quoteServiceGrid{grid-template-columns:1fr}.quoteOption{grid-template-columns:28px 1fr 16px;min-height:61px;align-items:center}.quoteOptionCopy{grid-column:2;grid-row:1}.quoteRadio{grid-column:3;grid-row:1}.quoteActions{gap:5px}.quotePrimary,.quoteBack{font-size:12px;padding:11px}}
+@media(prefers-reduced-motion:reduce){.quotePanel,.quoteDrop.dragging:after,.quoteSpinner{animation:none!important}}
