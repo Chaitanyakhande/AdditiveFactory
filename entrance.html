@@ -1,26 +1,104 @@
 <style>
-#fabrication{display:none;position:fixed;inset:0;z-index:10000;pointer-events:none;place-items:center;overflow:hidden}
-html.af-printing #fabrication{display:grid}
-html.af-printing header>a:first-child{visibility:hidden}
-#fabrication .af-back{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 48%,#23485c 0%,#10283a 48%,#081724 100%);will-change:opacity}
-#fabrication .af-cell{position:relative;width:min(66vw,420px);isolation:isolate;will-change:transform}
-#fabrication .af-bed{position:absolute;inset:-27px -35px;border:1px solid #7bafc44d;border-radius:5px;background:repeating-linear-gradient(0deg,transparent 0 19px,#6a9aba16 19px 20px),repeating-linear-gradient(90deg,transparent 0 19px,#6a9aba16 19px 20px),#0d2436;box-shadow:0 15px 50px #0005;z-index:-1}
-#fabrication .af-logo{display:block;width:100%;height:auto;clip-path:inset(100% 0 0);animation:afDeposit 1.15s linear .12s both;will-change:clip-path}
-#fabrication .af-tool{position:absolute;left:0;bottom:0;width:100%;height:3px;background:#43d9ff;box-shadow:0 0 12px #30caff;animation:afTraverse 1.15s linear .12s both;will-change:transform}
-#fabrication .af-tool:after{content:"";position:absolute;width:31px;height:28px;left:0;bottom:1px;background:linear-gradient(90deg,#27394b,#b7c6d0 35%,#5c7586 65%,#263c50);clip-path:polygon(0 0,100% 0,100% 55%,62% 75%,55% 100%,45% 100%,38% 75%,0 55%);animation:afNozzle .23s linear .12s 5 alternate both}
-#fabrication .af-hint{position:absolute;top:calc(100% + 50px);left:0;width:100%;text-align:center;color:#a4c5d3;font:10px monospace;letter-spacing:.16em}
+#fabrication{display:none;position:fixed;inset:0;z-index:10000;pointer-events:none;overflow:hidden;--af-header:0px}
+html.af-printing #fabrication{display:block}
+html.af-printing header>a:first-child img{visibility:hidden}
+html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-path:inset(0 0 0 35.9%)}
+#fabrication .af-back{position:absolute;inset:var(--af-header) 0 0;background:radial-gradient(ellipse at 50% 46%,#28485b 0%,#142d40 42%,#091824 100%)}
+#fabrication .af-stage{position:absolute;inset:var(--af-header) 0 0;display:grid;place-items:center}
+#fabrication .af-bed{position:absolute;left:50%;top:50%;width:min(75vw,590px);height:min(55vw,370px);transform:translate(-50%,-42%) perspective(800px) rotateX(22deg);border:1px solid #63889b80;border-radius:9px;background:repeating-linear-gradient(0deg,transparent 0 17px,#87b0c61b 17px 18px),repeating-linear-gradient(90deg,transparent 0 17px,#87b0c61b 17px 18px),linear-gradient(145deg,#213c4c,#0e2231);box-shadow:0 8px 0 #081622,0 20px 60px #0007,inset 0 0 30px #040d1770}
+#fabrication .af-bed:before,#fabrication .af-bed:after{content:"";position:absolute;inset:9px;border:1px dashed #769aad38;border-radius:4px}
+#fabrication .af-bed:after{inset:15px;border-style:solid;border-color:#6c94a411}
+#fabrication .af-badge{position:relative;width:clamp(112px,27vw,265px);aspect-ratio:1;isolation:isolate;will-change:transform}
+#fabrication .af-print-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#fabrication .af-final-face{position:absolute;inset:0;background:url(/logo.jpg) left center / 293.37016575% 100% no-repeat;clip-path:circle(44.3% at 48.6% 49.2%);opacity:0}
+#fabrication .af-deposit{clip-path:inset(100% 0 0)}
+#fabrication .af-left{transform:translate(-90px,19px)}
+#fabrication .af-right{transform:translate(98px,-12px)}
+#fabrication .af-head{opacity:0}
+#fabrication.af-running .af-base{animation:afDeposit .88s cubic-bezier(.38,.08,.25,1) .12s both}
+#fabrication.af-running .af-cyan-left{animation:afDeposit .57s linear .53s both}
+#fabrication.af-running .af-cyan-right{animation:afDeposit .66s linear .75s both}
+#fabrication.af-running .af-left{animation:afAssembleLeft .62s cubic-bezier(.25,.75,.18,1) 1.42s both}
+#fabrication.af-running .af-right{animation:afAssembleRight .58s cubic-bezier(.25,.75,.18,1) 1.48s both}
+#fabrication.af-running .af-head{animation:afTool 1.48s linear .05s both}
+#fabrication.af-running .af-final-face{animation:afExactFace .13s ease-out 2.05s both}
 @keyframes afDeposit{to{clip-path:inset(0)}}
-@keyframes afTraverse{to{bottom:100%}}
-@keyframes afNozzle{to{left:calc(100% - 31px)}}
-@media(prefers-reduced-motion:reduce){#fabrication{display:none!important}html.af-printing header>a:first-child{visibility:visible}}
+@keyframes afAssembleLeft{0%{transform:translate(-90px,19px)}28%{transform:translate(-76px,2px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
+@keyframes afAssembleRight{0%{transform:translate(98px,-12px)}28%{transform:translate(80px,-27px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
+@keyframes afTool{0%{opacity:0;transform:translate(12px,157px)}6%{opacity:1;transform:translate(12px,150px)}12%{transform:translate(156px,133px)}20%{transform:translate(27px,111px)}29%{transform:translate(155px,85px)}38%{transform:translate(25px,52px)}46%{transform:translate(144px,20px)}50%{transform:translate(-53px,145px)}59%{transform:translate(-51px,114px)}68%{transform:translate(-15px,95px)}74%{transform:translate(237px,115px)}84%{transform:translate(200px,78px)}94%{opacity:1;transform:translate(195px,24px)}100%{opacity:0;transform:translate(195px,-15px)}}
+@keyframes afExactFace{to{opacity:1}}
+#fabrication .af-mold{position:absolute;isolation:isolate;opacity:0;--die:#7d92a3}
+#fabrication .af-word-cavity,#fabrication .af-word-fill{position:absolute;inset:0;background-image:url(/logo.jpg);background-size:157.1005917% 100%;background-position:right center;background-repeat:no-repeat}
+#fabrication .af-word-cavity{filter:grayscale(1) contrast(.85);opacity:.24}
+#fabrication .af-word-fill{clip-path:inset(0 0 0 100%)}
+#fabrication .af-die{position:absolute;left:-7%;width:114%;height:53%;border:1px solid #a1b0bd;border-radius:3px;background:repeating-linear-gradient(0deg,#ffffff13 0 1px,transparent 1px 4px),linear-gradient(145deg,#c2d0d8,#7e929f 35%,#344c5b 70%,#a2b2bd);box-shadow:inset 0 2px 0 #e4edf4a0,0 3px 0 #243b4b,0 6px 12px #112a3d33;overflow:hidden}
+#fabrication .af-die:before{content:"";position:absolute;inset:9% 5%;border:1px solid #263d4c88;border-radius:2px;box-shadow:inset 0 1px 3px #1b344d88}
+#fabrication .af-die:after{content:"";position:absolute;inset:14% 7%;background:radial-gradient(circle at 0 50%,#273d4d 0 2px,#d1dce3 2.5px 3.3px,transparent 3.8px),radial-gradient(circle at 100% 50%,#273d4d 0 2px,#d1dce3 2.5px 3.3px,transparent 3.8px)}
+#fabrication .af-die-top{top:0;transform:translateY(-80%);opacity:0}
+#fabrication .af-die-bottom{bottom:0;transform:translateY(80%);opacity:0}
+#fabrication .af-ram{position:absolute;top:43%;right:-34%;width:29%;height:16%;border-radius:2px;background:linear-gradient(0deg,#243c4b,#c0cfd7 44%,#e5eef2 54%,#526c7b);opacity:0;transform:translateX(15%)}
+#fabrication .af-ram:before{content:"";position:absolute;right:100%;top:28%;height:44%;width:32%;background:linear-gradient(#0ec8f1,#00769d);box-shadow:0 0 5px #00b8e3;transform-origin:right;transform:scaleX(0)}
+#fabrication .af-flow{position:absolute;z-index:3;left:-6%;right:-6%;top:49%;height:1px;background:linear-gradient(90deg,transparent,#00c8f2,#62e9ff,transparent);box-shadow:0 0 6px #00b8f7;opacity:0;transform-origin:right}
+#fabrication.af-running .af-mold{opacity:1}
+#fabrication.af-running .af-die-top{animation:afMoldTop 2.12s cubic-bezier(.35,.1,.22,1) both}
+#fabrication.af-running .af-die-bottom{animation:afMoldBottom 2.12s cubic-bezier(.35,.1,.22,1) both}
+#fabrication.af-running .af-ram{animation:afRam 1.32s ease-in-out .34s both}
+#fabrication.af-running .af-ram:before{animation:afFeed .64s ease-in-out .65s both}
+#fabrication.af-running .af-flow{animation:afFlow .74s linear .67s both}
+#fabrication.af-running .af-word-fill{animation:afFill .72s cubic-bezier(.35,.1,.25,1) .72s both}
+@keyframes afMoldTop{0%{opacity:0;transform:translateY(-80%)}9%{opacity:1}24%,70%{opacity:1;transform:translateY(0)}90%{opacity:1;transform:translateY(-79%)}100%{opacity:0;transform:translateY(-90%)}}
+@keyframes afMoldBottom{0%{opacity:0;transform:translateY(80%)}9%{opacity:1}24%,70%{opacity:1;transform:translateY(0)}90%{opacity:1;transform:translateY(79%)}100%{opacity:0;transform:translateY(90%)}}
+@keyframes afRam{0%{opacity:0;transform:translateX(30%)}20%,79%{opacity:1;transform:translateX(-25%)}100%{opacity:0;transform:translateX(30%)}}
+@keyframes afFeed{0%{transform:scaleX(0)}35%,75%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@keyframes afFlow{0%{opacity:0;transform:scaleX(0)}15%{opacity:1}85%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1)}}
+@keyframes afFill{to{clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){#fabrication{display:none!important}html.af-printing header>a:first-child img{visibility:visible;clip-path:none}}
 </style>
 <div id="fabrication" aria-hidden="true">
 <script>
 if(location.pathname==='/'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  document.documentElement.classList.add('af-printing')
- window.afPrintStart=performance.now()
- window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},4200)
+ window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing','af-word-ready');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},4700)
 }
 </script>
-<div class="af-back"></div><div class="af-cell"><div class="af-bed"></div><img class="af-logo" src="/logo.jpg" alt="" fetchpriority="high"><div class="af-tool"></div><div class="af-hint">ADDITIVE MANUFACTURING</div></div>
+<div class="af-back"></div>
+<div class="af-stage">
+ <div class="af-bed"></div>
+ <div class="af-badge">
+  <svg class="af-print-svg" viewBox="0 0 181 181" aria-hidden="true">
+   <defs>
+    <linearGradient id="afNavy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#344f64"/><stop offset=".34" stop-color="#162e41"/><stop offset="1" stop-color="#0b1c2c"/></linearGradient>
+    <linearGradient id="afBlue" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#68e8ff"/><stop offset=".35" stop-color="#0bc7ee"/><stop offset="1" stop-color="#009dd9"/></linearGradient>
+    <linearGradient id="afMetal" x2="1" y2="0"><stop stop-color="#314958"/><stop offset=".24" stop-color="#b9cbd6"/><stop offset=".5" stop-color="#e0e9ed"/><stop offset=".72" stop-color="#7e96a6"/><stop offset="1" stop-color="#304653"/></linearGradient>
+    <pattern id="afPrintLayers" width="4" height="2.8" patternUnits="userSpaceOnUse"><path d="M0 0H4" stroke="#b8e7f7" stroke-width=".38" opacity=".21"/></pattern>
+    <path id="afLeftShape" d="M57 75H76Q83 75 81 81L57 121Q54 126 49 126H35Q27 126 30 119L49 83Q53 75 57 75Z"/>
+    <path id="afRightShape" d="M76 38H97Q102 38 105 44L145 111Q151 126 138 126H79Q67 126 72 115L82 102H105L72 46Q68 38 76 38Z"/>
+   </defs>
+   <circle cx="88" cy="89" r="80" fill="none" stroke="#83c7df" stroke-width=".6" stroke-dasharray="2 3" opacity=".25"/>
+   <g class="af-base af-deposit">
+    <ellipse cx="88" cy="95" rx="80" ry="79" fill="#050f19"/>
+    <circle cx="88" cy="89" r="80" fill="url(#afNavy)" stroke="#60859a" stroke-width=".65"/>
+    <circle cx="88" cy="89" r="79" fill="url(#afPrintLayers)"/>
+   </g>
+   <g class="af-left"><g class="af-cyan-left af-deposit">
+    <use href="#afLeftShape" y="4" fill="#006a92"/><use href="#afLeftShape" fill="url(#afBlue)" stroke="#7de8ff" stroke-width=".5"/><use href="#afLeftShape" fill="url(#afPrintLayers)"/>
+   </g></g>
+   <g class="af-right"><g class="af-cyan-right af-deposit">
+    <use href="#afRightShape" y="4" fill="#006a92"/><use href="#afRightShape" fill="url(#afBlue)" stroke="#7de8ff" stroke-width=".5"/><use href="#afRightShape" fill="url(#afPrintLayers)"/>
+   </g></g>
+   <g class="af-head">
+    <rect x="-13" y="-32" width="26" height="16" rx="2" fill="#1a2f3d" stroke="#849eaf" stroke-width=".8"/>
+    <path d="M-9 -27H9M-9 -23H9" stroke="#6a8798" stroke-width="1.1"/>
+    <rect x="-7" y="-17" width="14" height="8" rx="1" fill="url(#afMetal)"/>
+    <path d="M-5 -9H5L2 -3H-2Z" fill="#d1a765" stroke="#f6ce8f" stroke-width=".5"/>
+    <circle cy="-1.4" r="1.3" fill="#b9f9ff"/><path d="M0 0H17" stroke="#45dfff" stroke-width=".65" opacity=".8"/>
+   </g>
+  </svg>
+  <div class="af-final-face"></div>
+ </div>
+</div>
+<div class="af-mold">
+ <div class="af-word-cavity"></div><div class="af-word-fill"></div>
+ <div class="af-die af-die-top"></div><div class="af-die af-die-bottom"></div><div class="af-ram"></div><div class="af-flow"></div>
+</div>
 </div>
