@@ -6,6 +6,8 @@ export function createKnot(){const g=new T.TorusKnotGeometry(1.26,.56,SEGMENTS,R
 // advance through complementary portions of the original torus knot.
 export const FORM_END=4.8
 export const arcRanges=[{start:72,end:195,side:-1,otherCount:69},{start:3,end:72,side:1,otherCount:123}]
+// Cubic with prescribed endpoint velocities; unlike smoothstep, it need not stop.
+const pace=(u,a,b)=>{u=T.MathUtils.clamp(u,0,1);return u*u*(3-2*u)+a*u*(1-u)*(1-u)+b*u*u*(u-1)}
 const wrap=i=>((i%SEGMENTS)+SEGMENTS)%SEGMENTS
 export function createRope(source,arc){
  const count=arc.end-arc.start,stride=RADIAL+1,sideCount=(count+1)*stride
@@ -30,21 +32,23 @@ export function createRope(source,arc){
  // Calculate the other strand's length too, for a coordinated final approach.
  let otherLength=0
  for(let j=0;j<arc.otherCount;j++)otherLength+=centerAt(arc.end+j).distanceTo(centerAt(arc.end+j+1))
+ const entryTime=1.14,span=Math.min(length,otherLength*.90),entrySlope=(length/(FORM_END-entryTime))*entryTime/guideLength
+ const outward=new T.Vector3(arc.side,0,0)
  const v=new T.Vector3(),normal=new T.Vector3(),tangent=new T.Vector3(),ref=new T.Vector3(),frame=new T.Quaternion(),tmp=new T.Vector3()
  const sample=(s,out)=>{
-  if(s<=-guideLength)return out.copy(start).addScaledVector(new T.Vector3(arc.side,0,0),-s-guideLength)
+  if(s<=-guideLength)return out.copy(start).addScaledVector(outward,-s-guideLength)
   if(s<0){const f=(s/guideLength+1)*160,i=Math.min(159,Math.floor(f));return out.copy(points[i]).lerp(points[i+1],f-i)}
   if(s>=length)return out.copy(centers[count])
   let lo=0,hi=count;while(hi-lo>1){const m=(lo+hi)>>1;if(dist[m]<=s)lo=m;else hi=m}
   return out.copy(centers[lo]).lerp(centers[lo+1],(s-dist[lo])/(dist[lo+1]-dist[lo]))
  }
  function update(t,centersOnly=false){
-  const entry=smooth(0,1.14,t),travel=smooth(1.14,FORM_END,t)
-  const head=t<1.14?-guideLength*(1-entry):length*travel
+  const entry=pace(t/entryTime,0,entrySlope),travel=pace((t-entryTime)/(FORM_END-entryTime),1,.78)
+  const head=t<entryTime?-guideLength*(1-entry):length*travel
   // Keep the visible incoming tails substantial, then leave a small clearance
   // for both moving tips as they approach their final shared seams.
-  const tail=Math.min(length,otherLength*.90)*(1-travel)
-  const low=t<1.14?head-tail:-tail
+  const tail=span*(1-travel)
+  const low=t<entryTime?head-tail:-tail
   for(let i=0;i<=count;i++){
    const f=dist[i]/length,s=T.MathUtils.lerp(low,head,f)
    if(t>=FORM_END)chain[i].copy(centers[i]);else sample(s,chain[i])
@@ -53,17 +57,17 @@ export function createRope(source,arc){
   for(let i=0;i<=count;i++){
    const f=dist[i]/length,s=T.MathUtils.lerp(low,head,f)
    let a=0,b=0,fraction=0
-   if(s>0){while(a<count-1&&dist[a+1]<s)a++;b=a+1;fraction=T.MathUtils.clamp((s-dist[a])/(dist[b]-dist[a]),0,1)}
+   if(s>0){let hi=count;while(hi-a>1){const m=(a+hi)>>1;if(dist[m]<=s)a=m;else hi=m}b=a+1;fraction=T.MathUtils.clamp((s-dist[a])/(dist[b]-dist[a]),0,1)}
    tangent.subVectors(chain[Math.min(count,i+1)],chain[Math.max(0,i-1)]).normalize()
    if(s<=0)ref.copy(tangent0)
    else ref.copy(centers[Math.min(count,a+1)]).sub(centers[Math.max(0,a-1)]).normalize().lerp(tmp.copy(centers[Math.min(count,b+1)]).sub(centers[Math.max(0,b-1)]).normalize(),fraction).normalize()
    if(t>=FORM_END){a=b=i;fraction=0;frame.identity()}else frame.setFromUnitVectors(ref,tangent)
+   const u=s<=0?arc.start/SEGMENTS+s/(length/count*SEGMENTS):(arc.start+a+fraction)/SEGMENTS
    for(let j=0;j<=RADIAL;j++){
     const r=(i*stride+j)*3
     v.copy(positions[a][j]).lerp(positions[b][j],fraction).applyQuaternion(frame).add(chain[i])
     normal.copy(normals[a][j]).lerp(normals[b][j],fraction).normalize().applyQuaternion(frame)
     v.toArray(pos,r);normal.toArray(nor,r)
-    const u=s<=0?arc.start/SEGMENTS+s/(length/count*SEGMENTS):(arc.start+a+fraction)/SEGMENTS
     uv[(i*stride+j)*2]=u;uv[(i*stride+j)*2+1]=j/RADIAL
    }
   }
