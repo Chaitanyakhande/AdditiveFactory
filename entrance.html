@@ -1,14 +1,9 @@
 <style>
 html,body{margin:0}
-#fabrication{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#0a1b29;pointer-events:none;animation:bootSafe .2s 4s forwards}
-#fabrication svg{width:124px;display:block;overflow:visible}
-#fabrication .bead{stroke-dasharray:1;animation:traceMark 1.1s ease-in-out infinite alternate}
-@keyframes traceMark{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+#fabrication{position:fixed;inset:0;z-index:10000;background:#f3f7f9;pointer-events:none;animation:bootSafe .2s 4s forwards}
+#fabrication:before{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:#00afe4;transform-origin:left;animation:feed 2s cubic-bezier(.16,.8,.25,1) both}
+@keyframes feed{from{transform:scaleX(0)}to{transform:scaleX(.96)}}
 @keyframes bootSafe{to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#fabrication{display:none}}
 </style>
-<div id="fabrication" aria-hidden="true">
-<svg stroke="#25536e" viewBox="0 0 160 124" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path id="toolpath" style="stroke:inherit" pathLength="1" d="M67 17H95L143 105H65L79 81H103ZM49 54H76L47 105H20Z" stroke="#25536e" stroke-width="2" stroke-linejoin="round"/>
-<use href="#toolpath" class="bead" stroke="#72eaff" stroke-width="3"/>
-</svg></div>
+<div id="fabrication" aria-hidden="true"></div>
