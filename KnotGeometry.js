@@ -2,49 +2,83 @@ import * as T from 'three'
 export const SEGMENTS=192,RADIAL=32
 export const smooth=(a,b,t)=>{const v=T.MathUtils.clamp((t-a)/(b-a),0,1);return v*v*(3-2*v)}
 export function createKnot(){const g=new T.TorusKnotGeometry(1.26,.56,SEGMENTS,RADIAL,2,3);g.center();return g}
-// Two disjoint, complementary arcs of the exact final torus knot. Each starts
-// at an exterior point; both move into place before extending along the curve.
-export const arcRanges=[{start:-.375,seed:0,end:.125,side:1},{start:.125,seed:.25,end:.625,side:-1}]
-const wrap=u=>((u%1)+1)%1
-export function formationState(t,arc){
- const entry=smooth(0,1.15,t)
- const growth=smooth(.85,3.25,t)
- const mini=.045
- return {start:T.MathUtils.lerp(arc.seed-mini,arc.start,growth),end:T.MathUtils.lerp(arc.seed+mini,arc.end,growth),offset:arc.side*2.6*(1-entry),entry,growth}
-}
+// Two open strands feed in from opposite edges along spatial guides, then
+// advance through complementary portions of the original torus knot.
+export const FORM_END=4.8
+export const arcRanges=[{start:72,end:195,side:-1,otherCount:69},{start:3,end:72,side:1,otherCount:123}]
+const wrap=i=>((i%SEGMENTS)+SEGMENTS)%SEGMENTS
 export function createRope(source,arc){
- const count=SEGMENTS/2,stride=RADIAL+1,sideCount=(count+1)*stride
+ const count=arc.end-arc.start,stride=RADIAL+1,sideCount=(count+1)*stride
  const pos=new Float32Array((sideCount+2*(stride+1))*3),nor=new Float32Array(pos.length),uv=new Float32Array(pos.length/3*2),idx=[]
  const g=new T.BufferGeometry()
  for(let i=0;i<count;i++)for(let j=0;j<RADIAL;j++){const a=i*stride+j,b=a+stride;idx.push(a,b,a+1,b,b+1,a+1)}
  for(let k=0;k<2;k++){const c=sideCount+k*(stride+1);for(let j=0;j<RADIAL;j++)if(k===0)idx.push(c,c+j+1,c+j+2);else idx.push(c,c+j+2,c+j+1)}
  g.setIndex(idx);for(const [name,arr,item] of [['position',pos,3],['normal',nor,3],['uv',uv,2]])g.setAttribute(name,new T.BufferAttribute(arr,item).setUsage(T.DynamicDrawUsage))
  const p=source.attributes.position.array,n=source.attributes.normal.array
- function update(t){
-  const {start,end,offset}=formationState(t,arc)
+ const centers=[],positions=[],normals=[],dist=[0],chain=[]
+ const centerAt=i=>{const c=new T.Vector3(),a=wrap(i);for(let j=0;j<RADIAL;j++)c.add(new T.Vector3().fromArray(p,(a*stride+j)*3));return c.multiplyScalar(1/RADIAL)}
+ for(let i=0;i<=count;i++){
+  const a=wrap(arc.start+i),c=centerAt(a);centers.push(c);chain.push(new T.Vector3())
+  positions.push(Array.from({length:stride},(_,j)=>new T.Vector3().fromArray(p,(a*stride+j)*3).sub(c)))
+  normals.push(Array.from({length:stride},(_,j)=>new T.Vector3().fromArray(n,(a*stride+j)*3)))
+  if(i)dist.push(dist[i-1]+c.distanceTo(centers[i-1]))
+ }
+ const end=centers[0],tangent0=centerAt(arc.start+1).sub(centerAt(arc.start-1)).normalize()
+ const start=new T.Vector3(arc.side*6,end.y,end.z)
+ const guide=new T.CubicBezierCurve3(start,start.clone().add(new T.Vector3(-arc.side*1.7,0,0)),end.clone().addScaledVector(tangent0,-2),end.clone())
+ const points=guide.getSpacedPoints(160),guideLength=guide.getLength(),length=dist[count]
+ // Calculate the other strand's length too, for a coordinated final approach.
+ let otherLength=0
+ for(let j=0;j<arc.otherCount;j++)otherLength+=centerAt(arc.end+j).distanceTo(centerAt(arc.end+j+1))
+ const v=new T.Vector3(),normal=new T.Vector3(),tangent=new T.Vector3(),ref=new T.Vector3(),frame=new T.Quaternion(),tmp=new T.Vector3()
+ const sample=(s,out)=>{
+  if(s<=-guideLength)return out.copy(start).addScaledVector(new T.Vector3(arc.side,0,0),-s-guideLength)
+  if(s<0){const f=(s/guideLength+1)*160,i=Math.min(159,Math.floor(f));return out.copy(points[i]).lerp(points[i+1],f-i)}
+  if(s>=length)return out.copy(centers[count])
+  let lo=0,hi=count;while(hi-lo>1){const m=(lo+hi)>>1;if(dist[m]<=s)lo=m;else hi=m}
+  return out.copy(centers[lo]).lerp(centers[lo+1],(s-dist[lo])/(dist[lo+1]-dist[lo]))
+ }
+ function update(t,centersOnly=false){
+  const entry=smooth(0,1.14,t),travel=smooth(1.14,FORM_END,t)
+  const head=t<1.14?-guideLength*(1-entry):length*travel
+  // Keep the visible incoming tails substantial, then leave a small clearance
+  // for both moving tips as they approach their final shared seams.
+  const tail=Math.min(length,otherLength*.90)*(1-travel)
+  const low=t<1.14?head-tail:-tail
   for(let i=0;i<=count;i++){
-   const u=start+(end-start)*i/count,f=wrap(u)*SEGMENTS,a=Math.floor(f),w=f-a
+   const f=dist[i]/length,s=T.MathUtils.lerp(low,head,f)
+   if(t>=FORM_END)chain[i].copy(centers[i]);else sample(s,chain[i])
+  }
+  if(centersOnly)return
+  for(let i=0;i<=count;i++){
+   const f=dist[i]/length,s=T.MathUtils.lerp(low,head,f)
+   let a=0,b=0,fraction=0
+   if(s>0){while(a<count-1&&dist[a+1]<s)a++;b=a+1;fraction=T.MathUtils.clamp((s-dist[a])/(dist[b]-dist[a]),0,1)}
+   tangent.subVectors(chain[Math.min(count,i+1)],chain[Math.max(0,i-1)]).normalize()
+   if(s<=0)ref.copy(tangent0)
+   else ref.copy(centers[Math.min(count,a+1)]).sub(centers[Math.max(0,a-1)]).normalize().lerp(tmp.copy(centers[Math.min(count,b+1)]).sub(centers[Math.max(0,b-1)]).normalize(),fraction).normalize()
+   if(t>=FORM_END){a=b=i;fraction=0;frame.identity()}else frame.setFromUnitVectors(ref,tangent)
    for(let j=0;j<=RADIAL;j++){
-    const v=i*stride+j,s=(a*stride+j)*3,q=s+stride*3,r=v*3
-    pos[r]=p[s]+(p[q]-p[s])*w+offset;pos[r+1]=p[s+1]+(p[q+1]-p[s+1])*w;pos[r+2]=p[s+2]+(p[q+2]-p[s+2])*w
-    nor[r]=n[s]+(n[q]-n[s])*w;nor[r+1]=n[s+1]+(n[q+1]-n[s+1])*w;nor[r+2]=n[s+2]+(n[q+2]-n[s+2])*w
-    uv[v*2]=u;uv[v*2+1]=j/RADIAL
+    const r=(i*stride+j)*3
+    v.copy(positions[a][j]).lerp(positions[b][j],fraction).applyQuaternion(frame).add(chain[i])
+    normal.copy(normals[a][j]).lerp(normals[b][j],fraction).normalize().applyQuaternion(frame)
+    v.toArray(pos,r);normal.toArray(nor,r)
+    const u=s<=0?arc.start/SEGMENTS+s/(length/count*SEGMENTS):(arc.start+a+fraction)/SEGMENTS
+    uv[(i*stride+j)*2]=u;uv[(i*stride+j)*2+1]=j/RADIAL
    }
   }
   for(let k=0;k<2;k++){
-   const c=sideCount+k*(stride+1),ring=(k?count:0)*stride,near=(k?count-1:1)*stride
-   let cx=0,cy=0,cz=0,dx=0,dy=0,dz=0
-   for(let j=0;j<RADIAL;j++){const a=(ring+j)*3,b=(near+j)*3;cx+=pos[a];cy+=pos[a+1];cz+=pos[a+2];dx+=pos[a]-pos[b];dy+=pos[a+1]-pos[b+1];dz+=pos[a+2]-pos[b+2]}
-   const len=Math.hypot(dx,dy,dz)||1;dx/=len;dy/=len;dz/=len
+   const c=sideCount+k*(stride+1),ring=(k?count:0)*stride,point=chain[k?count:0]
+   tangent.subVectors(point,chain[k?count-1:1]).normalize()
    for(let j=0;j<=stride;j++){
-    const v=c+j,r=v*3,a=(ring+Math.max(0,j-1))*3
-    pos[r]=j?pos[a]:cx/RADIAL;pos[r+1]=j?pos[a+1]:cy/RADIAL;pos[r+2]=j?pos[a+2]:cz/RADIAL
-    nor[r]=dx;nor[r+1]=dy;nor[r+2]=dz;uv[v*2]=k?end:start;uv[v*2+1]=j===0?.5:(j-1)/RADIAL
+    const r=(c+j)*3,a=(ring+Math.max(0,j-1))*3
+    if(j){pos[r]=pos[a];pos[r+1]=pos[a+1];pos[r+2]=pos[a+2]}else point.toArray(pos,r)
+    tangent.toArray(nor,r);uv[(c+j)*2]=uv[ring*2];uv[(c+j)*2+1]=j===0?.5:(j-1)/RADIAL
    }
   }
   for(const a of Object.values(g.attributes))a.needsUpdate=true
  }
- update(0);return {geometry:g,update}
+ update(0);return {geometry:g,update,chain}
 }
 // Clip original triangle surfaces to horizontal slabs, preserving the source
 // normals/UVs; close cut contours with triangulated faces for solid layers.

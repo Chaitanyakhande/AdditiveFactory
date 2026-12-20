@@ -186,3 +186,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
  .knotActions{gap:12px;flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.knotReplay{display:none}}
+
+/* Don't show a completed knot before the incoming strands arrive. */
+.knotHero .heroModel:not(.modelReady):not(.fallback){background:none}
+.knotHero .heroModel.fallback{background:url(/poster.jpg) center/contain no-repeat}
