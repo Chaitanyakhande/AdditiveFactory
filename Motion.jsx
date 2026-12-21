@@ -1,7 +1,6 @@
 import React,{useLayoutEffect,useEffect,useState} from 'react'
 import slugs from './routes.json'
 import './motion.css'
-import {startFabrication} from './Fabrication'
 
 const clean=p=>p.replace(/\/$/,'')
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -10,12 +9,12 @@ function finishEntrance(){
  const el=document.getElementById('fabrication'),root=document.documentElement
  if(!el||el.dataset.active)return
  const logo=document.querySelector('header>a:first-child img'),badge=el.querySelector('.af-badge'),mold=el.querySelector('.af-mold')
- let timers=[],flight,closed=false,rendering
+ let timers=[],flight,closed=false
  const events=['pointerdown','keydown','wheel','resize','pagehide']
  const skip=(event)=>{if(event.type==='keydown'&&event.key!=='Escape'&&event.key!=='Tab')return;dismiss()}
  function dismiss(){
   if(closed)return;closed=true
-  timers.forEach(clearTimeout);flight?.cancel();clearTimeout(window.afPrintTimeout);rendering?.dispose()
+  timers.forEach(clearTimeout);flight?.cancel();clearTimeout(window.afPrintTimeout)
   for(const name of events)window.removeEventListener(name,skip)
   root.classList.remove('af-printing','af-word-ready');el.remove()
   window.dispatchEvent(new Event('afprintend'))
@@ -36,7 +35,6 @@ function finishEntrance(){
   Object.assign(mold.style,{left:b.left+b.width*193/531+'px',top:b.top+'px',width:b.width*338/531+'px',height:b.height+'px'})
   clearTimeout(window.afPrintTimeout)
   window.afPrintTimeout=setTimeout(dismiss,6200)
-  rendering=startFabrication(el,logo)
   el.classList.add('af-running')
   timers.push(setTimeout(()=>{
    if(closed||!el.isConnected)return
@@ -49,7 +47,6 @@ function finishEntrance(){
    if(!target.width||!m.width)return dismiss()
    const final=badge.querySelector('.af-final-face')
    final.style.animation='none';final.style.opacity='1'
-   if(rendering){rendering.dispose();rendering=null;el.querySelector('.af-render').style.visibility='hidden'}
    badge.querySelector('.af-print-svg').style.visibility='hidden'
    const dx=target.left+target.width*181/531/2-m.left-m.width/2,dy=target.top+target.height/2-m.top-m.height/2
    for(const selector of ['.af-bed','.af-back'])el.querySelector(selector)?.animate([{opacity:1},{opacity:0}],{duration:520,fill:'forwards',easing:'ease-out'})
