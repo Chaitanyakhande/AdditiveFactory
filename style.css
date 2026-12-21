@@ -200,3 +200,78 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 /* Separate software surface retains the original canvas as the input target. */
 .knotHero .knotSoftware{position:absolute;top:0;left:0;display:block;pointer-events:none;aspect-ratio:auto;z-index:0;max-width:none}
 .knotHero .heroModel[data-renderer=software]{background:none}
+
+/* Desktop landing page: fit the full experience to the first viewport.
+   Height drives the model; width drives the two-column composition.
+   Keep natural overflow for unusually short windows or longer CMS copy. */
+@media (min-width:801px){
+ #root:has(>main>.hero){
+  --home-header-height:clamp(72px,10svh,96px);
+  --hero-pad-inline:max(6vw,calc((100vw - 1760px)/2));
+  --hero-pad-block:clamp(18px,3svh,36px);
+  --hero-dock-height:78px;
+ }
+ #root:has(>main>.hero)>header{
+  min-height:var(--home-header-height);height:var(--home-header-height);
+  padding:10px var(--hero-pad-inline);gap:clamp(12px,2vw,32px)
+ }
+ #root:has(>main>.hero)>header>a:first-child img{
+  width:clamp(120px,10vw,168px);max-height:calc(var(--home-header-height) - 20px)
+ }
+ #root:has(>main>.hero)>header .cta{min-height:44px;padding:12px 20px;white-space:nowrap}
+ .hero{
+  display:grid;grid-template-columns:minmax(0,.98fr) minmax(0,1.02fr);
+  align-items:center;column-gap:clamp(20px,3vw,64px);
+  min-height:calc(100svh - var(--home-header-height,92px));
+  padding:var(--hero-pad-block,28px) var(--hero-pad-inline,6vw);
+  background:radial-gradient(ellipse at 73% 47%,#fff 0%,transparent 52%),var(--ice)
+ }
+ .hero article{width:100%;min-width:0;max-width:760px;padding:0 0 var(--hero-dock-height,78px)}
+ .hero article small{font-size:clamp(11px,.85vw,13px);letter-spacing:1px;line-height:1.5}
+ .hero h1{
+  font-size:clamp(44px,min(6.1vw,11.3svh),112px);
+  line-height:1.05;margin:clamp(16px,2.6svh,28px) 0;letter-spacing:-.065em;max-inline-size:7.25em
+ }
+ .hero article p{
+  max-width:540px;font-size:clamp(15px,min(1.35vw,2.55svh),20px);
+  line-height:1.65;margin:0 0 clamp(18px,3svh,32px)
+ }
+ .hero article .cta{min-height:48px;padding:14px 22px}
+ .hero .knotHero{
+  --model-height:clamp(260px,min(44vw,calc(100svh - var(--home-header-height,92px) - 2 * var(--hero-pad-block,28px) - var(--hero-dock-height,78px))),740px);
+  width:100%;min-width:0;margin:0;
+  min-height:calc(var(--model-height) + var(--hero-dock-height,78px))
+ }
+ .hero .knotHero .heroModel{width:100%;height:var(--model-height);max-height:none;aspect-ratio:auto}
+ .hero .knotHero::before{
+  top:calc(var(--model-height) * .86);bottom:auto;height:calc(var(--model-height) * .11);
+  left:14%;width:72%;opacity:.53
+ }
+ /* The view selector and utilities form a compact, balanced control dock.
+    The gesture hint sits underneath instead of competing for row width. */
+ .hero .knotTools{
+  display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;
+  gap:7px 12px;min-height:var(--hero-dock-height,78px);padding:3px 0
+ }
+ .hero .knotActions{display:contents}
+ .hero .knotModes{order:0;flex:0 0 auto;margin:0}
+ .hero .knotModes button{min-width:75px;min-height:36px;padding:9px 13px}
+ .hero .knotViewActions{order:1;flex:0 0 auto}
+ .hero .knotReset,.hero .knotReplay{min-height:44px;padding:9px 10px}
+ .hero .knotActions small{
+  order:2;flex:1 0 100%;text-align:center;line-height:1.4;font-size:11px;margin:0
+ }
+}
+@media (min-width:801px) and (max-width:1120px){
+ #root:has(>main>.hero){--hero-pad-inline:4vw;--hero-dock-height:126px}
+ #root:has(>main>.hero)>header .cta{font-size:12px;padding:11px 13px}
+ .hero .knotTools{gap:6px 9px}
+ .hero .knotModes button{min-width:70px;padding-inline:11px}
+}
+@media (min-width:801px) and (max-height:570px){
+ /* Do not crop content in very short windows, e.g. browser side panels. */
+ .hero{min-height:0}
+ .hero .knotHero{--model-height:clamp(240px,calc(100svh - 190px),420px)}
+ .hero article{padding-bottom:0}
+ .hero article p{line-height:1.5}
+}
