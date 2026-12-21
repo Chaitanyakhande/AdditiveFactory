@@ -1,3 +1,4 @@
+import About from './About'
 import {demoFile} from './demoFiles'
 import {transfer} from './transfer'
 import {Gallery,localMedia} from './Media'
@@ -15,6 +16,7 @@ import '@fontsource/montserrat/latin-400.css'
 import '@fontsource/montserrat/latin-700.css'
 import '@fontsource/roboto-mono/latin-400.css'
 import './style.css'
+import './refinement.css'
 import seed from './catalogue.json'
 import siteCopy from './siteCopy.cjs'
 const shared=!!window.sharedCMS
@@ -91,9 +93,9 @@ const {path,current}=useRoute(d)
 if(!d)return d===false?'Unable to load website. Please reload.':logo
 return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Workshop</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
 <main key={path} tabIndex={-1}>{/^\/gallery\/?$/.test(location.pathname)?null:current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>3D PRINTING & CUSTOM PARTS · MUMBAI</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><a className="cta" href="#services">Find the right service ↓</a></article><Model/></div>
-<section id="services"><small>01 / SERVICES</small><h2>What do you need?</h2><p>Choose the closest example to see how it works. If you’re unsure, <a className="helpLink" href="#contact">describe your idea</a> and we’ll help you choose.</p><Guide d={d}/></section>
-<Facility d={d}/><Materials select={select}/><section id="industries"><small>02 / INDUSTRIES</small><h2>What people make</h2><p>Choose an industry to see an example, from a toy car with moving wheels to a model of a room.</p><Guide d={d} industry/></section>
-<section id="about"><small>03 / ABOUT US</small><h2>Additive Factory</h2><p>{d.about}</p><h3>From your first message to delivery</h3><p>{d.workflow}</p></section>
+<section id="services"><small>SERVICES</small><h2>What do you need?</h2><p>Choose the closest example to see how it works. If you’re unsure, <a className="helpLink" href="#contact">describe your idea</a> and we’ll help you choose.</p><Guide d={d}/></section>
+<Facility d={d}/><Materials select={select}/><section id="industries"><small>INDUSTRIES</small><h2>What people make</h2><p>Choose an industry to see an example, from a toy car with moving wheels to a model of a room.</p><Guide d={d} industry/></section>
+<About d={d}/>
 </>}<Gallery site={d} api={api} page={current}/><QuoteSection current={current} d={d} material={material} select={select} demo={true} submit={data=>api('contact',data)}/></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)
 

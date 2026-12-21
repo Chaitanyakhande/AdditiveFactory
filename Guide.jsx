@@ -76,14 +76,23 @@ const togglePlay=()=>{if(!play&&complete){time.current=0;driver.current?.(0);set
 return <div ref={ref} className="player">{id<5?ready?<Viewer driver={driver} id={id} value={time.current} fallback={<Diagram id={id} t={t}/>}/>:<div className="stageReserve"/>:<Diagram id={id} t={t}/>}<div className="controls"><button onClick={togglePlay}>{play?'Ⅱ Pause':complete?'↻ Replay':'▷ Play'}</button>{[0,1,2].map(i=><button key={i} aria-label={'Step '+(i+1)} aria-pressed={step===i} onClick={()=>{setPlay(false);time.current=id===3?[.85,1.97,2.98][i]:i+.78;driver.current?.(time.current);setT(time.current)}}>{i+1}</button>)}</div><div className="caption">{guides[id][step+1]}</div></div>
 }
 export default function Guide({d,industry=false}){
-const [open,set]=useState(-1)
+const [open,set]=useState(0),panel=useRef(null)
 const names=seed.industries.split('\n')
 const list=industry?d.industries.split('\n').filter(Boolean):[1,2,3,4,5].map(i=>d['service'+i])
-return <div className={industry?'sectors':''}>{list.map((title,i)=>{
-let id=industry?names.findIndex(n=>n.toLowerCase()===title.trim().toLowerCase())+5:i
-if(industry&&id===4)id=0
-const active=open===i,key=(industry?'industry':'service')+i
-return <div key={key} className={'entry '+(active?'expanded':'')}><div className="serviceRow"><button className="row" aria-expanded={active} aria-controls={key} onClick={e=>{let target=e.currentTarget;set(active?-1:i);if(!active)requestAnimationFrame(()=>{if(target.getBoundingClientRect().top<0)target.scrollIntoView({block:'start',behavior:'instant'})})}}>{industry?title:<span className="serviceGoal">{d['need'+(i+1)]}<span>{title}</span></span>}<span aria-hidden="true">{active?'−':'+'}</span></button>{!industry&&<a href={'/services/'+slugs[i]+'/'} aria-label={'Explore '+title}>Details ↗</a>}</div>
-<div hidden={!active} id={key}>{active&&<div className="explain"><div><small>{industry?'EXAMPLE':'HOW IT WORKS'}</small><h3>{guides[id][0]}</h3>{!industry&&<p>{d['detail'+(i+1)]}</p>}<ol>{guides[id].slice(1).map(s=><li key={s}>{s}</li>)}</ol></div><Player id={id}/></div>}</div></div>
-})}</div>}
-
+const selected=Math.min(open,list.length-1)
+const id=industry?names.findIndex(n=>n.toLowerCase()===list[selected]?.trim().toLowerCase())+5:selected
+const guide=id>=5||!industry?guides[id]:null
+const choose=(i)=>{
+ set(i)
+ if(matchMedia('(max-width: 760px)').matches)requestAnimationFrame(()=>panel.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}))
+}
+const recommended=[0,2,0,0,3,0,3,0,4,0]
+return <div className={industry?'industryExplorer':'serviceExplorer'}>
+ <div className="explorerChoices" role="group" aria-label={industry?'Choose an industry':'Choose a service'}>{list.map((title,i)=><button key={i} aria-pressed={selected===i} onClick={()=>choose(i)}>
+ <span className={'explorerIcon icon-'+(industry?'industry':'service')+'-'+i} aria-hidden="true">{industry?['◉','⌁','⌘','✚','▥','▣','▤','◇','⊞','◡'][i%10]:['▱','◫','⌖','▥','⊞'][i]}</span><span><strong>{title}</strong>{!industry&&<span>{d['need'+(i+1)]}</span>}</span><span className="explorerArrow" aria-hidden="true">↗</span></button>)}</div>
+ <div ref={panel} className="explorerPanel" aria-label={list[selected]}>
+ {guide?<><div className="explorerCopy"><div className="explorerEyebrow">{industry?'Application example':list[selected]}</div><h3>{guide[0]}</h3>{!industry&&<p>{d['detail'+(selected+1)]}</p>}
+ <a className="explorerLink" href={'/services/'+slugs[industry?recommended[id-5]||0:selected]+'/'}>{industry?'Explore '+d['service'+((recommended[id-5]||0)+1)]:'Explore service'} ↗</a></div><Player key={id} id={id}/></>:<div className="explorerCopy"><h3>{list[selected]}</h3><p>Tell us what you need to make and we’ll help you find a suitable process.</p><a className="explorerLink" href="#contact">Discuss your project ↗</a></div>}
+ </div>
+</div>
+}

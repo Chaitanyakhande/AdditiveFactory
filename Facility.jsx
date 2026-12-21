@@ -1,3 +1,4 @@
+import {Viewer} from './Studio'
 import {useVisible} from './Motion'
 import React,{useState} from 'react'
 const paths=['M3 6H21V17H17M7 17H3V6M7 6V2H17V6M7 13H17V22H7ZM10 16H14M10 19H14','M3 3V21H21ZM7 13V17H11ZM3 8H5M3 12H5M3 16H5','M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L17 10','M2 7L12 2L22 7L12 12ZM2 12L12 17L22 12M2 17L12 22L22 17','M12 2C9 8 5 11 5 15A7 7 0 0 0 19 15C19 11 15 8 12 2ZM9 15Q9 18 12 18','M10 3Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 3ZM19 2V8M16 5H22M19 16V22M16 19H22']
@@ -21,27 +22,30 @@ return <svg className="blueprint" viewBox="0 0 320 170" aria-hidden="true">
 {n===4&&<><path className="afMould" d="M72 50H151V69H117V111H151V128H72Z" fill={white}/><path d="M248 50H169V69H203V111H169V128H248Z" fill={white}/><path className="afBlink" fill={cyan} d="M155 22H165V74H198V106H122V74H155Z"/></>}
 {n===5&&<><defs><linearGradient id="afFinishSteel" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#d9eef4"/><stop offset=".42" stopColor="#7699ad"/><stop offset="1" stopColor="#324f62"/></linearGradient><clipPath id="afFinishMask"><rect x="87" y="81" width="146" height="45" rx="11"/></clipPath><clipPath id="afFinishReveal"><rect className="afFinishReveal" x="87" y="81" width="146" height="45"/></clipPath></defs><rect x="87" y="87" width="146" height="45" rx="11" fill="#10263d"/><rect x="87" y="81" width="146" height="45" rx="11" fill="#688a9c"/><g clipPath="url(#afFinishMask)" stroke="#b5d8e6" opacity=".55">{Array.from({length:12},(_,i)=><path key={i} d={'M78 '+(82+i*4)+'H240'} strokeWidth=".7"/>)}</g><rect x="87" y="81" width="146" height="45" rx="11" fill="url(#afFinishSteel)" clipPath="url(#afFinishReveal)"/><g className="afFinishTool"><rect x="79" y="25" width="18" height="45" rx="4" fill="#b7d3df"/><rect x="72" y="66" width="32" height="15" rx="4" fill="#536f80"/><ellipse cx="88" cy="81" rx="15" ry="4" fill="#d7eef6"/><path d="M74 84L64 90M88 85L84 93M102 84L111 90" stroke="#b6efff" opacity=".65"/></g></>}
 </svg>}
-function BuildStudy(){
-const ring=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`
-const plate='M-39 -118 Q0 -140 39 -118 L121 -69 Q142 -55 142 -31 L142 31 Q142 55 121 69 L39 118 Q0 140 -39 118 L-121 69 Q-142 55 -142 31 L-142 -31 Q-142 -55 -121 -69Z'+ring(0,0,63)+Array.from({length:6},(_,i)=>ring(99*Math.cos(i*Math.PI/3),99*Math.sin(i*Math.PI/3),12)).join('')
-return <svg className="study" viewBox="0 0 540 354" role="img" aria-label="A cyan scan reveals the layers of a twisted mechanical flange">
-<defs>
-<linearGradient id="steel"><stop stopColor="#548ba7"/><stop offset=".28" stopColor="#e5f8ff"/><stop offset=".55" stopColor="#659bb8"/><stop offset=".8" stopColor="#acd4e6"/><stop offset="1" stopColor="#30617c"/></linearGradient>
-<linearGradient id="laser"><stop stopColor="#09b8f7" stopOpacity="0"/><stop offset=".5" stopColor="#a0ffff"/><stop offset="1" stopColor="#09b8f7" stopOpacity="0"/></linearGradient>
-<g id="flange">{Array.from({length:41},(_,j)=><path key={j} d={plate} fillRule="evenodd" transform={`translate(270 ${237-j*3.1}) scale(1 .49) rotate(${j*1.6})`} strokeWidth={j===40?1.8:1.1}/>)}</g>
-<clipPath id="reveal"><rect className="slicing" x="0" y="180" width="540" height="360"/></clipPath>
-</defs>
-<g stroke="#417490" fill="none" strokeWidth=".8"><path d="M270 15V333M30 178H510" strokeDasharray="4 7"/><ellipse cx="270" cy="238" rx="191" ry="93" strokeDasharray="3 6"/><path d="M88 78V56H110M430 56H452V78M88 275V297H110M430 297H452V275"/></g>
-<use href="#flange" fill="url(#steel)" stroke="#173d56"/>
-<use href="#flange" fill="#07567e" stroke="#36dafa" clipPath="url(#reveal)"/>
-<g className="slicing"><path d="M24 180H516" stroke="url(#laser)" strokeWidth="2.5"/><path d="M24 180H516" stroke="url(#laser)" strokeWidth="12" opacity=".22"/></g>
-</svg>}
-
+function ProcessPreview({i}){
+ const ref=React.useRef(),driver=React.useRef(),time=React.useRef(matchMedia('(prefers-reduced-motion: reduce)').matches?2.98:0)
+ const visible=useVisible(ref,'0px'),[play,setPlay]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),[loaded,setLoaded]=useState(false)
+ React.useEffect(()=>{if(visible)setLoaded(true)},[visible])
+ React.useEffect(()=>{
+ if(!visible||!play)return
+ let frame,last=0,hold=0
+ const tick=now=>{
+  if(document.hidden){last=0;frame=requestAnimationFrame(tick);return}
+  if(!last)last=now
+  if(now-last>=30){const delta=Math.min(70,now-last);last=now;if(time.current>=2.98){hold+=delta;if(hold>1400){hold=0;time.current=0}}else time.current=Math.min(2.98,time.current+delta/2200)
+   if(driver.current)driver.current(time.current)
+  }
+  frame=requestAnimationFrame(tick)
+ }
+ frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)
+ },[visible,play])
+ const id=[7,0,8,9,1,10][i]
+ return <div className="processStage" ref={ref}><div className="stageLabel"><span>{['SLA','FDM','SLS','MJF','Vacuum casting','Surface finishing'][i]}</span><span>Process illustration</span></div>{loaded?<Viewer id={id} driver={driver} value={time.current} fallback={<Drawing n={i}/>}/>:<div className="stageReserve"/>}<div className="processActions"><button type="button" onClick={()=>setPlay(v=>!v)}>{play?'Ⅱ Pause':'▷ Play'}</button><button type="button" onClick={()=>{time.current=0;driver.current?.(0);setPlay(true)}}>↻ Replay</button></div></div>
+}
 export default function Facility({d}){
 const [i,set]=useState(0)
-const el=React.useRef(),visible=useVisible(el,'120px')
+const el=React.useRef(),visible=useVisible(el,'0px')
 return <section ref={el} className={visible?'inView':''} id="infrastructure">
-<div className="afIntro"><div><small>INSIDE ADDITIVE FACTORY</small><h2>From print<br/>to finish<em>.</em></h2><p>{d.facility}</p></div><BuildStudy/></div>
-<div className="afBench"><div className="afChoices">{paths.map((path,j)=><button key={j} aria-pressed={j===i} onClick={()=>set(j)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d={path}/></svg>{d['equipment'+(j+1)]}</button>)}</div>
-<div key={i} className="afExample" aria-live="polite"><div><small>0{i+1} / {d['spec'+(i+1)]}</small><h3>{useCases[i][0]}</h3><p>{useCases[i][1]}</p></div><Drawing n={i}/></div></div></section>}
-
+<div className="afIntro"><div><small>INSIDE ADDITIVE FACTORY</small><h2>From print to finish<em>.</em></h2></div><p>{d.facility}</p></div>
+<div className="afBench"><div className="afChoices" role="group" aria-label="Manufacturing process">{paths.map((path,j)=><button key={j} aria-pressed={j===i} onClick={()=>set(j)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d={path}/></svg>{d['equipment'+(j+1)]}</button>)}</div>
+<div className="afExample"><ProcessPreview key={i} i={i}/><div className="processCopy" aria-live="polite"><small>{d['spec'+(i+1)]}</small><h3>{useCases[i][0]}</h3><p>{useCases[i][1]}</p><a className="explorerLink" href="#contact">Discuss your project ↗</a></div></div></div></section>}

@@ -1,3 +1,4 @@
+import {workshopScene} from './WorkshopScene'
 import {useVisible} from './Motion'
 import {software} from './Software'
 import React,{useState,useEffect,useRef} from 'react'
@@ -90,6 +91,7 @@ function wireSurface(mesh){
  }
 }
 function assemble(world,id,shape,webgl){
+ if(id>=7)return workshopScene(world,id,webgl)
  function add(g,c,x=0,y=0,z=0){
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:c===steel?.48:.07,roughness:.42,side:T.DoubleSide}))
  world.add(m);m.position.set(x,y,z);return m}
@@ -113,10 +115,22 @@ function assemble(world,id,shape,webgl){
  if(id===5){
  let g=new T.Shape();g.absarc(0,0,1.3,0,Math.PI*2)
  for(let j=0;j<9;j++){let h=new T.Path(),ang=j*Math.PI/4;h.absarc(j?Math.cos(ang)*1.01:0,j?Math.sin(ang)*1.01:0,j?.117:.475,0,Math.PI*2,true);g.holes.push(h)}
- let disc=add(new T.ExtrudeGeometry(g,{depth:.3,bevelSize:.035,bevelThickness:.035,bevelSegments:2,curveSegments:16}),steel);disc.rotation.x=-Math.PI/2;disc.position.y=-.35
+ let disc=add(new T.ExtrudeGeometry(g,{depth:.3,bevelSize:.035,bevelThickness:.035,bevelSegments:4,curveSegments:48}),steel);disc.rotation.x=-Math.PI/2;disc.position.y=-.35
  let hub=add(new T.LatheGeometry([[.48,0],[.71,0],[.71,.09],[.62,.16],[.62,.61],[.59,.65],[.48,.65],[.48,0]].map(v=>new T.Vector2(...v)),64),steel)
  let ribs=Array.from({length:8},(_,j)=>{let a=(j+.5)*Math.PI/4;let m=box(.76*Math.cos(a),.11,.76*Math.sin(a),.36,.28,.085);m.rotation.y=-a;return m})
- return i=>{for(let part of [disc,hub,...ribs]){let mat=part.material;mat.color.setHex(materials[i][4]);mat.roughness=materials[i][5];mat.metalness=0}}}
+ const parts=[disc,hub,...ribs],mode={value:0}
+ if(webgl)for(const part of parts)part.material.onBeforeCompile=shader=>{
+  shader.uniforms.afMaterial=mode
+  shader.vertexShader='varying vec3 afP; varying vec3 afN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n afP=(modelMatrix*vec4(position,1.)).xyz; afN=normal;')
+  shader.fragmentShader='varying vec3 afP; varying vec3 afN; uniform float afMaterial;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float grain=fract(sin(dot(floor(afP*320.),vec3(9.13,37.7,61.4)))*43758.5453);
+    float fade=1.-smoothstep(.25,1.4,length(fwidth(afP*300.)));
+    float layer=cos(afP.y*205.);
+    if(afMaterial<.5)outgoingLight*=1.+.09*(grain-.5)*fade;
+    if(afMaterial>1.5&&afMaterial<2.5)outgoingLight*=1.-.085*(.5+.5*layer)*(1.-smoothstep(.4,2.4,fwidth(afP.y*205.)));
+    #include <opaque_fragment>`)
+ }
+ return i=>{mode.value=i;for(let part of parts){let mat=part.material;mat.color.setHex(materials[i][4]);mat.roughness=materials[i][5];mat.metalness=0}}}
  const phase=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
  box(0,-.9,0,3.78,.16,2.5,ink)
  box(0,-.815,0,3.64,.026,2.36,0x43627a)
@@ -289,14 +303,14 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  const canvas=ref.current;if(!canvas)return
  let r
  try{
- const context=canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:"high-performance"})
+ const aa=id===5||id>=7;const context=canvas.getContext('webgl2',{antialias:aa,alpha:true,powerPreference:"high-performance"})
  if(!context&&driver){fail(true);return}
- r=context?new T.WebGLRenderer({canvas,context,antialias:false,alpha:true}):software(canvas)
+ r=context?new T.WebGLRenderer({canvas,context,antialias:aa,alpha:true}):software(canvas)
  }catch{fail(true);return}
  onRenderer?.(!!r.isWebGLRenderer)
- r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,id===3?1.6:innerWidth<700?1:1.15))
+ r.localClippingEnabled=true;r.setPixelRatio(Math.min(devicePixelRatio,id===3||id===5||id>=7?1.65:innerWidth<700?1:1.15))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100)
- cam.position.set(id===3?3.4:3.5,id===5?4.8:id===3?2.6:2.75,id===5?5.5:id===3?6.6:6.2);cam.lookAt(0,0,0)
+ cam.position.set(id===3?3.4:3.5,id===5?3.8:id===3?2.6:2.75,id===5?4.7:id===3?6.6:6.2);cam.lookAt(0,0,0)
  const orbit=new OrbitControls(cam,canvas);orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=14;orbit.saveState()
  const wheel=e=>{if(!e.ctrlKey)e.stopImmediatePropagation()}
  canvas.addEventListener('wheel',wheel,{capture:true,passive:true})
@@ -351,7 +365,8 @@ export function Materials({select}){
  const visible=useVisible(el,'300px')
  const [loaded,mark]=useState(false)
  useEffect(()=>{if(visible)mark(true)},[visible])
- return <section ref={el} id="materials"><small>MATERIAL EXPLORER</small><h2>Which material suits your idea?</h2><p>Choose a material to see what it’s useful for. If you’re unsure, tell us what the part needs to do and we’ll help you decide.</p><div className="samples">{loaded?<Viewer id={5} value={idx}/>:<div style={{aspectRatio:1.5}}/>}<div><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">The colours are examples. Ask us which colours and finishes are available.</p></div></div></section>
+ const properties=[['Slightly grainy','Clips · hinges · functional parts'],['Smooth, detailed','Miniatures · display prototypes'],['Visible print layers','Housings · fit checks'],['Moulded surface','Matching copies · trial batches']]
+ return <section ref={el} id="materials"><div className="materialHeading"><div><small>MATERIAL EXPLORER</small><h2>Find the right material<em>.</em></h2></div><p>Compare how each material looks and what it’s useful for. We can help you decide based on your part.</p></div><div className="samples"><div className="materialStage"><div className="stageLabel"><span>{m[0]}</span><span>Illustrative sample</span></div>{loaded?<Viewer id={5} value={idx}/>:<div style={{aspectRatio:1.5}}/>}</div><div className="materialInfo"><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p><dl className="materialProperties"><div><dt>Surface</dt><dd>{properties[idx][0]}</dd></div><div><dt>Examples</dt><dd>{properties[idx][1]}</dd></div></dl></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">Colours and finishes are illustrative; ask us about options for your project.</p></div></div></section>
 }
 export function parseModel(buffer,name){
  let obj

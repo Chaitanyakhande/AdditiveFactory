@@ -1,0 +1,112 @@
+/* Shared homepage rhythm. The hero and entrance remain unchanged. */
+#services,#materials,#industries,#about,#infrastructure{padding:clamp(52px,6vw,96px) max(6vw,calc((100vw - 1440px)/2));}
+#services h2,#materials h2,#industries h2,#about h2,#infrastructure h2{font-size:clamp(36px,4.15vw,66px);margin:16px 0 20px;letter-spacing:-.055em;line-height:1.08}
+#services>p,#industries>p{max-width:740px;margin:0 0 28px;font-size:clamp(15px,1.15vw,17px)}
+.serviceExplorer{display:grid;grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr);gap:clamp(18px,3.4vw,52px);align-items:start}
+.explorerChoices{display:grid;gap:9px}
+.explorerChoices button{display:grid;grid-template-columns:40px minmax(0,1fr) 16px;align-items:center;gap:13px;text-align:left;min-width:0;min-height:78px;border:1px solid #dce5e9;border-radius:12px;padding:14px;background:#fff;color:#172b40;transition:background .16s,border-color .16s}
+.explorerChoices button:hover{border-color:#78aec2}
+.explorerChoices button[aria-pressed=true]{background:#effaff;border-color:#049cc6;box-shadow:inset 3px 0 #09b8f7}
+.explorerChoices strong{display:block;font-size:15px;line-height:1.4}
+.explorerChoices button>span:nth-child(2)>span{display:block;font-size:12px;line-height:1.45;color:#526b7b;margin-top:5px}
+.explorerIcon{background:#e9f3f7;color:#087c9b;border-radius:9px;display:grid;place-items:center;width:39px;height:39px;font-size:24px;line-height:1}
+.explorerArrow{color:#086f8b;font-size:16px;justify-self:end}
+.explorerPanel{min-width:0;display:grid;gap:16px;scroll-margin-top:20px}
+.explorerCopy{padding:3px 0 0}
+.explorerEyebrow{font-size:12px;font-weight:700;color:#087b9b}
+.explorerCopy h3,.processCopy h3,.materialInfo h3{font-size:clamp(25px,2.5vw,39px);letter-spacing:-.045em;line-height:1.12;margin:9px 0 12px}
+.explorerCopy p,.processCopy p,.materialInfo p{font-size:15px;line-height:1.65;margin:0 0 14px}
+.explorerLink{display:inline-flex;align-items:center;min-height:38px;font-size:13px;font-weight:700;color:#007498;text-decoration:underline;text-underline-offset:4px}
+.explorerPanel .player{max-width:none;width:100%;border-radius:14px}
+.explorerPanel .player .viewport{background:radial-gradient(ellipse,#23536f,#10283e 76%)}
+.explorerPanel .player .viewport canvas{aspect-ratio:1.85}
+.explorerPanel .player .caption{min-height:59px;font-size:13px;padding-bottom:15px}
+.industryExplorer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);align-items:start;gap:clamp(22px,4vw,58px)}
+.industryExplorer .explorerChoices{grid-template-columns:1fr 1fr}
+.industryExplorer .explorerChoices button{min-height:68px;grid-template-columns:34px minmax(0,1fr) 12px;padding:11px;gap:9px}
+.industryExplorer .explorerIcon{width:34px;height:34px;font-size:21px}
+.industryExplorer .explorerChoices strong{font-size:13px}
+.industryExplorer .explorerPanel .player svg{aspect-ratio:1.8}
+#infrastructure{background:radial-gradient(ellipse at 67% 68%,#1b3b53,#10263b 67%);}
+#infrastructure .afIntro{display:grid;grid-template-columns:1.1fr 1fr;align-items:end;padding:0;background:none;gap:5vw;margin-bottom:28px}
+#infrastructure .afIntro h2{margin-bottom:0}
+#infrastructure .afIntro p{font-size:16px;line-height:1.65}
+#infrastructure .afBench{padding:0}
+#infrastructure .afChoices{border:1px solid #526e824f;border-radius:12px;overflow:hidden;background:#0e2236}
+#infrastructure .afChoices button{min-height:75px;padding:13px 5px;border-bottom:2px solid transparent;font-size:12px}
+#infrastructure .afChoices button[aria-pressed=true]{border-color:#15c1ec}
+#infrastructure .afChoices svg{margin-bottom:8px}
+#infrastructure .afExample{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(24px,4vw,60px);padding-top:21px;animation:none}
+.processStage,.materialStage{border:1px solid #7cacc246;border-radius:15px;overflow:hidden;background:#10283e;color:#f4fbff;min-width:0}
+.stageLabel{display:flex;justify-content:space-between;gap:10px;padding:14px 16px 0;color:#c6e5ef;font:11px 'Roboto Mono',monospace}
+.stageLabel span:first-child{color:#7be0f5}
+.stageLabel span:last-child{color:#a9c5d2}
+.processStage .viewport,.materialStage .viewport{border-radius:0;background:radial-gradient(ellipse,#24506a 0,#10283e 75%)}
+.processStage .viewport canvas,.materialStage .viewport canvas{aspect-ratio:1.75}
+.processActions{display:flex;justify-content:flex-end;gap:8px;padding:0 14px 12px}
+.processActions button{border:1px solid #53778d;border-radius:6px;padding:9px 13px;color:#e4f7ff;font-size:12px}
+.processCopy .explorerLink{color:#79dcf7}
+.materialHeading{display:grid;grid-template-columns:1.1fr .9fr;align-items:end;gap:4vw;margin-bottom:26px}
+.materialHeading p{margin:0 0 8px;font-size:16px;line-height:1.65}
+#materials .samples{gap:clamp(25px,4vw,64px)}
+#materials .swatches{margin-bottom:18px}
+.materialProperties{display:grid;gap:0;border-top:1px solid #b7cdd8;margin:15px 0 22px}
+.materialProperties>div{padding:10px 0;border-bottom:1px solid #b7cdd8;display:grid;grid-template-columns:80px 1fr;gap:8px;font-size:12px}
+.materialProperties dt{color:#526b7b}
+.materialProperties dd{margin:0;font-weight:700}
+#materials .materialInfo .cta{background:#13263b;color:white}
+#materials .materialInfo .cta:hover{background:#086984;color:white}
+#materials .fine{font-size:12px}
+.aboutTop{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:5vw}
+.aboutTop p,.aboutWorkflow p{font-size:16px;line-height:1.7}
+.aboutFact{border-radius:15px;min-height:250px;padding:clamp(24px,4vw,52px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:linear-gradient(145deg,#15394f,#10263b);color:#e7f6fb}
+.aboutFactLine{width:42px;height:3px;background:#09b8f7;margin-bottom:24px}
+.aboutFact strong{font-size:clamp(40px,5vw,76px);letter-spacing:-.055em;line-height:1}
+.aboutFact strong span{font-size:.35em;letter-spacing:0;color:#98def2}
+.aboutFact p{font-weight:700;color:white;margin:12px 0 4px}
+.aboutFact>span{font-size:13px;color:#bfd6e0}
+.aboutWorkflow{margin-top:clamp(30px,4vw,56px);border-top:1px solid #dce5e9;padding-top:24px}
+.aboutWorkflow h3{font-size:clamp(22px,2vw,32px);margin:0 0 12px;letter-spacing:-.04em}
+.aboutWorkflow>p{max-width:800px;margin:0 0 24px}
+.workflowGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.workflowGrid>div{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:16px 13px;border:1px solid #dbe5e9;border-radius:10px;background:#f6f9fa}
+.workflowNum{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;background:#15374c;font:700 12px Montserrat}
+.workflowGrid strong{font-size:14px}
+.workflowGrid>div>span:last-child{font-size:12px;color:#526b7b;line-height:1.5}
+@media(min-width:1000px){
+ #contact.quoteSection{padding:clamp(48px,5vw,80px) max(6vw,calc((100vw - 1440px)/2));gap:19px 40px;grid-template-columns:minmax(0,.68fr) minmax(0,1.32fr)}
+ #contact .quoteIntro h2{font-size:clamp(40px,4.4vw,68px);margin:14px 0}
+ #contact form.quoteWorkspace{padding:24px}
+ #contact .quoteProgress{margin-bottom:18px;padding-bottom:15px}
+ #contact .quoteLead{margin-bottom:17px}
+ #contact .quoteOption{min-height:62px;padding:8px}
+ #contact .quoteSidebar{position:sticky;top:18px}
+}
+@media(max-width:760px){
+ #services,#materials,#industries,#about,#infrastructure{padding:48px 5.5vw}
+ .serviceExplorer,.industryExplorer,.materialHeading,.aboutTop,#infrastructure .afIntro,#infrastructure .afExample{grid-template-columns:minmax(0,1fr);gap:16px}
+ .serviceExplorer .explorerChoices{gap:6px}
+ .explorerChoices button{min-height:64px;padding:9px 10px;grid-template-columns:33px 1fr 15px;gap:9px}
+ .explorerIcon{width:33px;height:33px;font-size:20px}
+ .explorerChoices strong{font-size:13px}
+ .explorerChoices button>span:nth-child(2)>span{font-size:11px;margin-top:2px}
+ .explorerPanel{gap:10px}
+ .explorerPanel .player .viewport canvas,.processStage .viewport canvas,.materialStage .viewport canvas{aspect-ratio:1.42}
+ .industryExplorer .explorerChoices button{grid-template-columns:28px minmax(0,1fr);min-height:57px;padding:8px}
+ .industryExplorer .explorerArrow{display:none}
+ .industryExplorer .explorerIcon{width:28px;height:28px;font-size:17px}
+ .industryExplorer .explorerChoices strong{font-size:12px}
+ #infrastructure .afIntro{margin-bottom:20px}
+ #infrastructure .afExample{padding-top:15px}
+ #infrastructure .afChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #infrastructure .afChoices button{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:9px 4px;gap:4px;font-size:11px;min-height:64px}
+ #infrastructure .afChoices svg{margin:0;width:20px;height:20px}
+ .materialHeading{margin-bottom:16px}
+ #materials .samples{grid-template-columns:minmax(0,1fr);gap:20px}
+ .materialInfo .swatches{gap:6px}
+ .materialInfo .swatches button{padding:8px 10px;font-size:12px}
+ .workflowGrid{grid-template-columns:repeat(2,1fr)}
+ .aboutFact{min-height:185px}
+ .stageLabel{font-size:10px;padding:12px 10px 0}
+}
+@media(prefers-reduced-motion:reduce){.explorerChoices button{transition:none}}
