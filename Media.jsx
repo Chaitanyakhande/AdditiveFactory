@@ -184,14 +184,24 @@ function Details({p,site,close}){
  return <dialog className="workDetail" ref={ref} aria-label={name(p)} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} onKeyDown={e=>{if(index>=0&&e.key==='ArrowRight')step(1);if(index>=0&&e.key==='ArrowLeft')step(-1)}}>
  <div className="detailGrid"><button className="dismiss" aria-label="Close project" onClick={close}>×</button>
  <div className="projectStage">
- {index<0?<ModelView project={p}/>:<img key={index} src={photos[index]} alt={index?name(p)+' · view '+(index+1):p.alt} onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>45)step(dx<0?1:-1)}}/>}
- <div className="angles">{photos.map((src,i)=><button key={i} aria-label={'Photo '+(i+1)} aria-pressed={index===i} onClick={()=>show(i)}><img src={src} alt=""/></button>)}{!!p.parts?.length&&<button aria-pressed={index===-1} onClick={()=>show(-1)}>3D view</button>}</div>
+ {index<0?(p.illustrative?<Viewer id={p.scene} value={p.value}/>:<ModelView project={p}/>):<img key={index} src={photos[index]} alt={index?name(p)+' · view '+(index+1):p.alt} onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>45)step(dx<0?1:-1)}}/>}
+ <div className="angles">{photos.map((src,i)=><button key={i} aria-label={'Photo '+(i+1)} aria-pressed={index===i} onClick={()=>show(i)}><img src={src} alt=""/></button>)}{(p.illustrative||!!p.parts?.length)&&<button aria-pressed={index===-1} onClick={()=>show(-1)}>3D view</button>}</div>
  </div>
- <div className="specs"><small>{category(p,site)||'PROJECT GALLERY'}</small><h2>{name(p)}</h2><p>{p.description}</p>
+ <div className="specs"><small>{p.illustrative?'ILLUSTRATIVE PROJECT · '+category(p,site):category(p,site)||'PROJECT GALLERY'}</small><h2>{name(p)}</h2><p>{p.description}</p>
  <dl>{['technology','material','finish','industry'].map(k=>p[k]&&<div key={k}><dt>{k}</dt><dd>{p[k]}</dd></div>)}</dl>
  <button className="cta" onClick={quote}>Request a similar project ↗</button></div></div>
  </dialog>
 }
+// Preview-only fixtures. These are illustrative renders, not customer projects.
+// They are never written to CMS or browser project storage.
+const sampleProjects=[
+ {title:'Nylon mounting flange',alt:'Illustrative nylon flange with bolt holes and reinforcing ribs',src:'/studio/material-0.webp',page:0,scene:5,value:0,technology:'SLS 3D printing',material:'Nylon',finish:'As printed',industry:'Industrial applications',description:'Example of a functional mounting flange with a reinforced hub and bolt pattern. Explore the geometry in the interactive viewer.'},
+ {title:'Moulded polyurethane component',alt:'Illustrative orange polyurethane flange',src:'/studio/material-3.webp',page:1,scene:5,value:3,technology:'Vacuum casting',material:'Polyurethane',finish:'Moulded',description:'Example of a matching component suitable for discussing short-run moulded copies.'},
+ {title:'Reverse-engineered bracket',alt:'Illustrative bracket undergoing a digital scanning pass',src:'/studio/process-2.webp',page:2,scene:2,value:2.98,technology:'Reverse engineering',description:'Example of reproducing an existing bracket by measuring its surface and creating a CAD model.'},
+ {title:'Architectural scale model',alt:'Illustrative interior room model with miniature furniture',src:'/studio/process-15.webp',page:3,scene:15,value:2.98,technology:'Scale modelling',industry:'Architecture & interiors',description:'Example of a scaled room layout for reviewing space, proportions and furniture placement.'},
+ {title:'Positioning and inspection fixture',alt:'Illustrative blue bracket between positioning fixtures',src:'/studio/process-4.webp',page:4,scene:4,value:2.98,technology:'Jigs & fixtures',industry:'Factory automation',description:'Example of a fixture designed to locate a component repeatedly during inspection or assembly.'},
+ {title:'Drone housing prototype',alt:'Illustrative drone housing with separated cover and frame',src:'/studio/process-13.webp',page:0,scene:13,value:2.98,technology:'3D printing',industry:'Drones & robots',description:'Example of a housing prototype for checking component clearances and assembly fit.'}
+].map(p=>({...p,illustrative:true,featured:true,published:true}))
 let recent,expires=0
 export function Gallery({api,page,site}){
  const full=/^\/gallery\/?$/.test(location.pathname)
@@ -202,7 +212,7 @@ export function Gallery({api,page,site}){
  useEffect(()=>{
   if(items)return
   let active=true
-  api('media').then(list=>{recent=list.filter(published);expires=Date.now()+30000;if(active)set(recent)}).catch(()=>{if(active)set(false)})
+  api('media').then(list=>{recent=[...(Array.isArray(list)?list.filter(published):[]),...sampleProjects];expires=Date.now()+30000;if(active)set(recent)}).catch(()=>{if(active)set(sampleProjects)})
   return()=>{active=false}
  },[])
  useEffect(()=>{if(full&&items!==undefined)finishEntrance()},[full,items])
@@ -220,14 +230,14 @@ export function Gallery({api,page,site}){
  <small>PROJECT GALLERY</small><div className="workTitle"><Title>{full?'Our work':'Built at Additive Factory'}<em>.</em></Title>
  {!full&&<a href="/gallery/">View all projects ↗</a>}</div>
  {page<0&&pool.some(p=>p.page>=0)&&<div className="workFilters">{[null,...new Set(pool.map(p=>p.page))].map(i=><button key={String(i)} aria-pressed={filter===i} onClick={()=>{select(i);setPosition(0)}}>{i===null?'All':i===-1?'General':site['service'+(i+1)]}</button>)}</div>}
- <p>Open a project to see how it was made. Look for the 3D label to explore its model.</p>
+ <p>Open a project to view its details and available 3D models. Entries marked Example are illustrative renders for this preview, not completed client projects.</p>
  {list.length>1&&<div className="galleryViewSwitch" role="group" aria-label="Gallery layout"><button aria-pressed={!orbit} onClick={()=>setOrbit(false)}>Grid</button><button aria-pressed={orbit} onClick={()=>{setPosition(0);setOrbit(true)}}>3D gallery</button></div>}
  {orbit&&list.length>1?<div className="orbitGallery" onPointerDown={e=>{swipe.current=e.clientX}} onPointerUp={e=>{if(swipe.current!==null&&Math.abs(e.clientX-swipe.current)>45){setPosition(v=>(v+(e.clientX<swipe.current?1:-1)+list.length)%list.length)}swipe.current=null}} onPointerCancel={()=>swipe.current=null}>
- <div className="orbitStage">{list.map((p,i)=>{let delta=(i-position%list.length+list.length)%list.length;if(delta>list.length/2)delta-=list.length;return <button key={i} className="orbitCard tile" style={{'--offset':delta,'--distance':Math.abs(delta),zIndex:10-Math.abs(delta)}} hidden={Math.abs(delta)>2} tabIndex={delta===0?0:-1} aria-label={delta===0?'Open '+name(p):'Focus '+name(p)} onClick={()=>delta===0?open(p):setPosition(i)}><img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/><span className="tileText"><span>{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span></button>})}</div>
+ <div className="orbitStage">{list.map((p,i)=>{let delta=(i-position%list.length+list.length)%list.length;if(delta>list.length/2)delta-=list.length;return <button key={i} className="orbitCard tile" style={{'--offset':delta,'--distance':Math.abs(delta),zIndex:10-Math.abs(delta)}} hidden={Math.abs(delta)>2} tabIndex={delta===0?0:-1} aria-label={delta===0?'Open '+name(p):'Focus '+name(p)} onClick={()=>delta===0?open(p):setPosition(i)}><img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/><span className="tileText"><span>{p.illustrative?'Example · ':''}{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span></button>})}</div>
  <div className="orbitControls"><button aria-label="Previous project" onClick={()=>setPosition(v=>(v-1+list.length)%list.length)}>←</button><span aria-live="polite">{position%list.length+1} / {list.length}</span><button aria-label="Next project" onClick={()=>setPosition(v=>(v+1)%list.length)}>→</button><button onClick={()=>open(list[position%list.length])}>View project ↗</button></div></div>:<div className="mosaic" key={String(filter)}>{list.map((p,i)=><button key={i} className="tile" style={{'--delay':(i%6)*60+'ms'}} onClick={()=>open(p)}>
  <img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/>
- <span className="tileIndex">{String(i+1).padStart(2,'0')}{p.parts?.length?' / 3D':''}</span>
- <span className="tileText"><span>{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span><span className="launch" aria-hidden="true">↗</span>
+ <span className="tileIndex">{String(i+1).padStart(2,'0')}{p.illustrative?' / SAMPLE':p.parts?.length?' / 3D':''}</span>
+ <span className="tileText"><span>{p.illustrative?'Example · ':''}{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span><span className="launch" aria-hidden="true">↗</span>
  </button>)}</div>}
  {active&&<Details p={active} site={site} close={()=>open(null)}/>}</section>
 }
