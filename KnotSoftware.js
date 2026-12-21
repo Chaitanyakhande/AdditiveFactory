@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bakeKnotOcclusion} from './KnotLighting'
 
 // Lightweight depth-buffered CPU rasterizer for the knot when WebGL2 is
 // unavailable. It keeps the same mesh, timeline, camera and viewing controls.
@@ -10,32 +11,8 @@ export function knotSoftware(canvas){
  const ctx=canvas.getContext('2d',{alpha:true})
  if(!ctx)throw Error('Canvas 2D unavailable')
  let image=null,depth=null,w=0,h=0
- const projected=new WeakMap(),occlusion=new WeakMap(),mv=new T.Matrix4(),mp=new T.Matrix4(),normal=new T.Matrix3()
+ const projected=new WeakMap(),mv=new T.Matrix4(),mp=new T.Matrix4(),normal=new T.Matrix3()
  const stride=13
- // Bake proximity shadowing between the interwoven strands, not against
- // the background. The full mesh is static in object space.
- function ambient(g,p,n,uv){
-  if(occlusion.has(g))return occlusion.get(g)
-  const count=p.length/3
-  const segments=g.parameters?.tubularSegments,radial=g.parameters?.radialSegments
-  if(!segments||!radial||count!==(segments+1)*(radial+1)||!g.index)return null
-  const centers=new Float32Array(segments*3)
-  for(let i=0;i<segments;i++)for(let j=0;j<radial;j++)for(let k=0;k<3;k++)centers[i*3+k]+=p[(i*(radial+1)+j)*3+k]/radial
-  const values=new Float32Array(count)
-  for(let i=0;i<count;i++){
-   const j=i*3,u=uv[i*2],x=p[j],y=p[j+1],z=p[j+2]
-   let shadow=0
-   for(let k=0;k<segments;k+=Math.max(2,Math.round(segments/96))){
-    const d=Math.abs(k/segments-u);if(Math.min(d,1-d)<.095)continue
-    const a=centers[k*3]-x,b=centers[k*3+1]-y,c=centers[k*3+2]-z,ds=a*a+b*b+c*c
-    if(ds>1.65)continue
-    const dist=Math.sqrt(ds),facing=Math.max(0,(a*n[j]+b*n[j+1]+c*n[j+2])/Math.max(.01,dist))
-    shadow=Math.max(shadow,facing*(1-smooth(.48,1.28,dist)))
-   }
-   values[i]=1-.45*shadow
-  }
-  occlusion.set(g,values);return values
- }
  function setSize(width,height){
   w=canvas.width=Math.max(1,Math.round(width));h=canvas.height=Math.max(1,Math.round(height))
   image=ctx.createImageData(w,h);depth=new Float32Array(w*h)
@@ -52,7 +29,7 @@ export function knotSoftware(canvas){
    const scan=uniforms.scan.value,glow=uniforms.edgeGlow.value,layer=uniforms.layer.value,flow=uniforms.flowPhase.value,flowAmount=uniforms.flowAmount.value,cadScan=uniforms.cadScan.value
    const fullMetal=scan>=1.014,fullCad=scan<=-.014
    const metal=!fullCad,blue=!fullMetal
-   const count=p.length/3,ao=ambient(g,p,n,uv)
+   const count=p.length/3,ao=g.attributes.knotAO?.array??bakeKnotOcclusion(g)
    let v=projected.get(g)
    if(!v||v.length!==count*stride){v=new Float32Array(count*stride);projected.set(g,v)}
    mv.multiplyMatrices(cam.matrixWorldInverse,mesh.matrixWorld);mp.multiplyMatrices(cam.projectionMatrix,mv);normal.getNormalMatrix(mv)

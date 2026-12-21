@@ -2,6 +2,7 @@ import * as T from 'three'
 import {knotSoftware} from './KnotSoftware'
 import {createKnot,createRope,rangesFor,createSlices,smooth,FORM_END} from './KnotGeometry'
 import {layerPoses,LAYER_DURATION} from './KnotLayers'
+import {bakeKnotOcclusion} from './KnotLighting'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
 export function mount(canvas,mode=2,onAvailable){
@@ -20,64 +21,77 @@ export function mount(canvas,mode=2,onAvailable){
   }catch{softwareCanvas?.remove();softwareCanvas=null;return false}
  }
  try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}
- catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false})}catch{}}
+ catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'default',failIfMajorPerformanceCaveat:false})}catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false})}catch{}}}
  if(gpu){renderer=gpu;canvas.dataset.renderer='webgl'}
  else if(!enableSoftware()){canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
  onAvailable?.(true)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
  cam.position.z=11.2
  const g=usingSoftware?createKnot(256,64):createKnot(),group=new T.Group();scene.add(group)
- const markSurface=geo=>{geo.setAttribute('cutFace',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));return geo}
+ const addAO=geo=>{if(!geo.attributes.knotAO)geo.setAttribute('knotAO',new T.BufferAttribute(bakeKnotOcclusion(geo)??new Float32Array(geo.attributes.position.count).fill(1),1));return geo}
+ const markSurface=geo=>{geo.setAttribute('cutFace',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));return addAO(geo)}
  markSurface(g)
  const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:SCAN_START},layer:{value:0},edgeGlow:{value:0},flowPhase:{value:0},flowAmount:{value:0},cadScan:{value:0}},vertexShader:`
- attribute float cutFace; varying float Cut; varying vec3 N,P,V; varying vec2 U;
- void main(){Cut=cutFace;U=uv;P=position;N=normalize(normalMatrix*normal);vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;gl_Position=projectionMatrix*v;}
+ attribute float cutFace,knotAO; varying float Cut,AO; varying vec3 N,P,V; varying vec2 U;
+ void main(){Cut=cutFace;AO=knotAO;U=uv;P=position;N=normalize(normalMatrix*normal);vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;gl_Position=projectionMatrix*v;}
  `,fragmentShader:`
- varying float Cut; varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow,flowPhase,flowAmount,cadScan;
+ varying float Cut,AO; varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow,flowPhase,flowAmount,cadScan;
  void main(){
  vec3 n=normalize(N),view=normalize(V);
- // Broad, softer light sources and a moving micro-normal for satin titanium.
+ // Match the desktop studio lighting rather than the previous flat fill.
  float wave=6.2831853*(U.x-flowPhase);
  float waveSlope=cos(wave+.55*sin(U.y*6.2831853))*flowAmount;
  n=normalize(n+vec3(.035*waveSlope,.022*sin(wave)*flowAmount,0.));
- float a=dot(n,normalize(vec3(-.48,.78,.56))),b=dot(n,normalize(vec3(.78,-.18,.48)));
- float rim=pow(1.-abs(dot(n,view)),2.);
- float broad=.18+.57*smoothstep(-.62,.9,a)+.24*smoothstep(-.3,.9,b);
- float spec=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),22.);
- float soft=pow(max(0.,dot(n,normalize(vec3(.68,.08,.8)))),10.);
- // Anti-aliased deposited layer ridges, retained at mobile resolution.
- float h=P.y*34.;
- float fw=max(fwidth(h),.001);
- float lines=(.5-.5*cos(6.2831853*h))*(1.-smoothstep(.22,.67,fw));
- float brush=sin(6.2831853*(U.x*96.+sin(U.y*6.2831853)*.18))*(1.-smoothstep(.18,.65,fwidth(U.x*96.)));
- vec3 metal=mix(vec3(.075,.13,.18),vec3(.69,.76,.81),clamp(broad,0.,1.))+vec3(.18,.20,.22)*spec+vec3(.07,.09,.11)*soft+rim*.07;
- metal-=lines*(.036+.027*layer);metal+=brush*.006;
- // Independently filtered grid axes prevent moire on oblique mobile views.
- vec2 gridUV=U*vec2(72.,14.);vec2 w=max(fwidth(gridUV),vec2(.001));
- vec2 grid=abs(fract(gridUV+.5)-.5)/w;
- vec2 aa=(1.-smoothstep(vec2(.06),vec2(.85),grid))*(1.-smoothstep(vec2(.48),vec2(1.05),w));
- float gridLine=max(aa.x,aa.y);
- float diag=abs(fract(gridUV.x+gridUV.y+.5)-.5)/max(fwidth(gridUV.x+gridUV.y),.001);
- float triangulation=(1.-smoothstep(.08,.72,diag))*.14*(1.-smoothstep(.45,1.12,w.x+w.y));
- vec3 base=mix(vec3(.018,.065,.092),vec3(.055,.25,.34),clamp(broad,0.,1.));
- vec3 blue=base+gridLine*vec3(.12,.43,.54)+triangulation*vec3(.08,.26,.32)+rim*vec3(.015,.085,.11);
- // A restrained inspection pulse travels around the CAD surface.
- float probe=abs(fract(U.x-flowPhase+.5)-.5);
- blue+=cadScan*vec3(.025,.14,.18)*exp(-24.*probe)*(.4+.6*gridLine);
+ float a=dot(n,vec3(-.447,.727,.522)),b=dot(n,vec3(.835,-.193,.514));
+ float facing=clamp(dot(n,view),0.,1.);
+ float rim=(1.-facing)*(1.-facing);
+ float broad=clamp(.18+.57*smoothstep(-.62,.9,a)+.24*smoothstep(-.3,.9,b),0.,1.);
+ vec3 metal=vec3(0.),blue=vec3(0.);
+ // Uniform mode branches avoid running both materials on every pixel.
+ if(scan>-.014){
+  vec3 reflected=2.*facing*n-view;
+  float band=reflected.x+.43;
+  float key=smoothstep(.15,.83,dot(reflected,vec3(-.47,.72,.51)))*exp(-4.4*band*band);
+  float strip=pow(max(0.,dot(reflected,vec3(-.36,.78,.51))),12.);
+  float softFill=smoothstep(.25,.95,dot(reflected,vec3(.82,-.18,.54)));
+  float bounce=smoothstep(.2,.95,-reflected.y)*.12;
+  float silver=(.055+.37*broad+.38*key+.31*strip+.22*softFill+bounce+.12*rim)*AO;
+  metal=silver*vec3(.93,.98,1.02)+vec3(0.,.014,.028);
+  if(flowAmount>.001){
+   float ribbon=pow(.5+.5*cos(wave+.24*sin(U.y*6.2831853)),7.);
+   float fill=pow(.5-.5*cos(wave),4.);
+   float sweep=ribbon*(.4+.6*max(0.,n.z));
+   metal+=flowAmount*(vec3(.105,.13,.15)*sweep+vec3(.016,.062,.08)*fill*rim);
+   metal*=1.-flowAmount*.075*(1.-ribbon)*(1.-fill);
+  }
+  vec3 cutMetal=vec3(.05,.135,.17)+vec3(.11,.185,.20)*broad;
+  metal=mix(metal,cutMetal,Cut*layer*.66);
+  // Screen-space filtering makes the deposited lines fade at subpixel sizes.
+  float h=P.y*34.;
+  float fw=max(fwidth(h),.001);
+  float groove=1.-2.*abs(fract(h)-.5);
+  float lines=groove*groove*(3.-2.*groove)*(1.-smoothstep(.22,.67,fw));
+  metal-=lines*(.039+.027*layer);
+ }
+ if(scan<1.014){
+  // Retain the precise, separately anti-aliased CAD grid.
+  vec2 gridUV=U*vec2(72.,14.);vec2 w=max(fwidth(gridUV),vec2(.001));
+  vec2 grid=abs(fract(gridUV+.5)-.5)/w;
+  vec2 aa=(1.-smoothstep(vec2(.06),vec2(.85),grid))*(1.-smoothstep(vec2(.48),vec2(1.05),w));
+  float gridLine=max(aa.x,aa.y);
+  float diag=abs(fract(gridUV.x+gridUV.y+.5)-.5)/max(fwidth(gridUV.x+gridUV.y),.001);
+  float triangulation=(1.-smoothstep(.08,.72,diag))*.14*(1.-smoothstep(.45,1.12,w.x+w.y));
+  vec3 base=mix(vec3(.018,.065,.092),vec3(.055,.25,.34),broad);
+  blue=base+gridLine*vec3(.16,.52,.66)+triangulation*vec3(.08,.26,.32)+rim*vec3(.015,.085,.11);
+  float probe=abs(fract(U.x-flowPhase+.5)-.5);
+  blue+=cadScan*vec3(.025,.14,.18)*exp(-24.*probe)*(.4+.6*gridLine);
+ }
  // One unwrapped longitudinal coordinate spans the entire closed knot.
  // Its endpoints share the same physical seam, so only one front moves.
  float path=clamp(U.x,0.,1.);
  float d=path-scan;
  float metalAmount=(1.-cad)+cad*(1.-smoothstep(-.009,.009,d));
- // Satin reflections orbit the finished knot without changing its geometry.
- float ribbon=pow(.5+.5*cos(wave+.24*sin(U.y*6.2831853)),7.);
- float fill=pow(.5-.5*cos(wave),4.);
- float sweep=ribbon*(.40+.60*max(0.,dot(n,view)));
- metal+=flowAmount*(vec3(.105,.13,.15)*sweep+vec3(.016,.062,.08)*fill*rim);
- metal*=1.-flowAmount*.075*(1.-ribbon)*(1.-fill);
  vec3 c=mix(blue,metal,clamp(metalAmount,0.,1.));
- vec3 cutMetal=mix(vec3(.05,.135,.17),vec3(.16,.32,.37),clamp(broad,0.,1.));
- c=mix(c,cutMetal,Cut*layer*.66);
  c+=edgeGlow*vec3(.025,.43,.60)*exp(-48.*abs(d));
  c=mix(c,vec3(.72,1.,1.),edgeGlow*(1.-smoothstep(.004,.014,abs(d))));
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
@@ -90,7 +104,7 @@ export function mount(canvas,mode=2,onAvailable){
   slices=values.map(s=>{
    const geometry=s.geometry||new T.BufferGeometry()
    if(!s.geometry){for(const [key,size] of [['position',3],['normal',3],['uv',2],['cutFace',1]])geometry.setAttribute(key,new T.BufferAttribute(s[key],size));if(s.index)geometry.setIndex(new T.BufferAttribute(s.index,1));geometry.computeBoundingSphere()}
-   geometry.computeBoundingBox();const pivot=geometry.boundingBox.getCenter(new T.Vector3())
+   addAO(geometry);geometry.computeBoundingBox();const pivot=geometry.boundingBox.getCenter(new T.Vector3())
    const mesh=new T.Mesh(geometry,mat);mesh.visible=false;group.add(mesh);return {geometry,offset:s.offset,mesh,pivot}
   })
   schedule()
@@ -125,7 +139,7 @@ export function mount(canvas,mode=2,onAvailable){
   if(last&&!reduced){
    slow=(usingSoftware?softwareCost>48:real>.026)?slow+1:Math.max(0,slow-1)
    if(slow>=12&&quality>(usingSoftware?.78:.62)){quality=Math.max(usingSoftware?.78:.62,quality*(usingSoftware?.92:.84));slow=0;good=0;fit()}
-   if(usingSoftware?softwareCost<29:real<.019){if(++good>360&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
+   if(usingSoftware?softwareCost<29:real<.019){if(++good>(usingSoftware?360:compact?120:180)&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
   }
   last=now
   if(reduced)elapsed=INTRO_END
@@ -208,7 +222,7 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(850000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?1.7:1.8,Math.sqrt(1200000/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(850000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?900000:1200000)/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   const surface=usingSoftware?softwareCanvas:canvas
