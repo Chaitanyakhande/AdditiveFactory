@@ -1,3 +1,4 @@
+import {knotWorkerRenderer} from './KnotRenderClient'
 import * as T from 'three'
 import {knotSoftware} from './KnotSoftware'
 import {createKnot,createRope,rangesFor,createSlices,smooth,FORM_END} from './KnotGeometry'
@@ -14,14 +15,20 @@ export function mount(canvas,mode=2,onAvailable){
    // place and add an independent, transparent 2D rendering surface.
    softwareCanvas=document.createElement('canvas')
    softwareCanvas.className='knotSoftware';softwareCanvas.setAttribute('aria-hidden','true')
-   cpu=knotSoftware(softwareCanvas)
+   cpu=knotWorkerRenderer(softwareCanvas,()=>{
+    // A worker error must not strand an already-transferred canvas.
+    softwareCanvas?.remove();softwareCanvas=document.createElement('canvas');softwareCanvas.className='knotSoftware';softwareCanvas.setAttribute('aria-hidden','true');canvas.parentElement.insertBefore(softwareCanvas,canvas.nextSibling)
+    cpu=knotSoftware(softwareCanvas);renderer=cpu;usingSoftware=true;fit();schedule()
+   })
+   if(!cpu){softwareCanvas=document.createElement('canvas');softwareCanvas.className='knotSoftware';softwareCanvas.setAttribute('aria-hidden','true');cpu=knotSoftware(softwareCanvas)}
    canvas.parentElement.insertBefore(softwareCanvas,canvas.nextSibling)
    renderer=cpu;usingSoftware=true;canvas.dataset.renderer='software'
    canvas.classList.remove('fallback');return true
   }catch{softwareCanvas?.remove();softwareCanvas=null;return false}
  }
- try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}
- catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'default',failIfMajorPerformanceCaveat:false})}catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false})}catch{}}}
+ try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true})}
+ catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'default',failIfMajorPerformanceCaveat:true})}catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:true})}catch{}}}
+ if(gpu){const gl=gpu.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');if(info&&/swiftshader|llvmpipe|software renderer|microsoft basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){gpu.dispose();gpu.forceContextLoss();gpu=null}}
  if(gpu){renderer=gpu;canvas.dataset.renderer='webgl'}
  else if(!enableSoftware()){canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
  onAvailable?.(true)
@@ -67,11 +74,11 @@ export function mount(canvas,mode=2,onAvailable){
   vec3 cutMetal=vec3(.05,.135,.17)+vec3(.11,.185,.20)*broad;
   metal=mix(metal,cutMetal,Cut*layer*.66);
   // Screen-space filtering makes the deposited lines fade at subpixel sizes.
-  float h=P.y*34.;
+  float h=P.y*26.;
   float fw=max(fwidth(h),.001);
   float groove=1.-2.*abs(fract(h)-.5);
-  float lines=groove*groove*(3.-2.*groove)*(1.-smoothstep(.22,.67,fw));
-  metal-=lines*(.039+.027*layer);
+  float lines=groove*groove*(3.-2.*groove)*(1.-smoothstep(.13,.50,fw));
+  metal-=lines*(.018+.02*layer);
  }
  if(scan<1.014){
   // Retain the precise, separately anti-aliased CAD grid.
@@ -145,7 +152,7 @@ export function mount(canvas,mode=2,onAvailable){
   if(reduced)elapsed=INTRO_END
   else if(elapsed<INTRO_END)elapsed=Math.min(INTRO_END,elapsed+timeline)
   const forming=elapsed<FORM_END
-  if(forming){for(const r of ropes){r.mesh.visible=true;r.update(elapsed)}mesh.visible=false}
+  if(forming){for(const r of ropes){r.mesh.visible=true;if(!renderer.busy)r.update(elapsed)}mesh.visible=false}
   else {for(const r of ropes)r.mesh.visible=false}
   const finish=T.MathUtils.clamp((elapsed-FORM_END)/(INTRO_END-FORM_END),0,1)
   const wantLayers=!forming&&elapsed>=INTRO_END&&chosen===1
@@ -205,7 +212,7 @@ export function mount(canvas,mode=2,onAvailable){
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
   group.position.y=.065*Math.sin(phase*2)*idle
   const renderStart=usingSoftware?performance.now():0
-  try{renderer.render(scene,cam);if(usingSoftware)softwareCost=softwareCost*.85+(performance.now()-renderStart)*.15}catch{
+  try{renderer.render(scene,cam);if(usingSoftware)softwareCost=softwareCost*.85+(renderer.cost??(performance.now()-renderStart))*.15}catch{
    let recovered=false
    if(!usingSoftware&&enableSoftware()){try{quality=1;fit();renderer.render(scene,cam);recovered=true}catch{}}
    if(!recovered){lost=true;cpu?.dispose();softwareCanvas?.remove();cpu=null;softwareCanvas=null;usingSoftware=false;delete canvas.dataset.renderer;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);return}
@@ -222,12 +229,12 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(850000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?900000:1200000)/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(520000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?900000:1200000)/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   const surface=usingSoftware?softwareCanvas:canvas
   if(usingSoftware){softwareCanvas.style.width=w+'px';softwareCanvas.style.height=h+'px'}
-  if(surface.width!==pw||surface.height!==ph||usingSoftware&&!surface.dataset.sized){renderer.setSize(pw,ph,false);surface.dataset.sized='true'}
+  if(!usingSoftware&&(surface.width!==pw||surface.height!==ph)||usingSoftware&&(surface.dataset.pixelW!==String(pw)||surface.dataset.pixelH!==String(ph))){renderer.setSize(pw,ph,false);surface.dataset.pixelW=String(pw);surface.dataset.pixelH=String(ph)}
  }
  const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);fit()
  const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}

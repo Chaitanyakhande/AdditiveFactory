@@ -26,8 +26,10 @@ for (const dir of ['dist','public']) {
     fs.writeFileSync(folder+'/index.html',template.replace(/<title>.*?<\/title>/,()=>metadata))
   })
 }
-for(const name of ['logo.jpg','poster.jpg','knot-worker.js']){
+for(const name of ['logo.jpg','poster.jpg','knot-worker.js','studio-worker.js','knot-render-worker.js']){
   if(fs.existsSync('public/'+name)) fs.copyFileSync('public/'+name,'dist/'+name)
   else console.warn('Missing public/'+name)
 }
 
+
+if(fs.existsSync('public/studio'))fs.cpSync('public/studio','dist/studio',{recursive:true})

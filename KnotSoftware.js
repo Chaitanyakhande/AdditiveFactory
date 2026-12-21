@@ -90,8 +90,8 @@ export function knotSoftware(canvas){
     const uWidth=Math.max(.001,uh),vWidth=Math.max(.001,vh)
     const uFade=1-smooth(.48,1.05,uh),vFade=1-smooth(.48,1.05,vh)
     const hp1=v[bi+5]-v[ai+5],hp2=v[ci+5]-v[ai+5]
-    const textureWidth=(Math.abs(hp1*wx1+hp2*wx2)+Math.abs(hp1*wy1+hp2*wy2))*34
-    const textureFade=1-smooth(.22,.67,textureWidth)
+    const textureWidth=(Math.abs(hp1*wx1+hp2*wx2)+Math.abs(hp1*wy1+hp2*wy2))*26
+    const textureFade=1-smooth(.13,.50,textureWidth)
     const za=v[ai+2],zb=v[bi+2]-za,zc=v[ci+2]-za
     for(let yy=minY;yy<=maxY;yy++){
      let wb=(minX+.5-ax)*wx1+(yy+.5-ay)*wy1,wc=(minX+.5-ax)*wx2+(yy+.5-ay)*wy2
@@ -115,9 +115,9 @@ export function knotSoftware(canvas){
        b=(wa*v[ai+11]+wb*v[bi+11]+wc*v[ci+11]+grid*.66)*q
       }
       if(amount>.001){
-       const hVal=(v[ai+5]+wb*hp1+wc*hp2)*34
+       const hVal=(v[ai+5]+wb*hp1+wc*hp2)*26
        const groove=1-2*Math.abs(fract(hVal)-.5)
-       const texture=groove*groove*(3-2*groove)*textureFade*(.039+.027*layer)
+       const texture=groove*groove*(3-2*groove)*textureFade*(.018+.02*layer)
        const ridge=0
        r+=(wa*v[ai+6]+wb*v[bi+6]+wc*v[ci+6]-texture+ridge)*amount
        gg+=(wa*v[ai+7]+wb*v[bi+7]+wc*v[ci+7]-texture+ridge)*amount

@@ -110,3 +110,39 @@
  .stageLabel{font-size:10px;padding:12px 10px 0}
 }
 @media(prefers-reduced-motion:reduce){.explorerChoices button{transition:none}}
+/* Stable layout for GPU, worker, poster and loading states. */
+html{scrollbar-gutter:stable}
+.managedViewport{display:grid;grid-template-rows:auto 52px}
+.managedViewport>.studioSurface{position:relative;display:block;padding:0;aspect-ratio:1.75;overflow:hidden}
+.managedViewport>.studioSurface canvas{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;display:block}
+.managedViewport>.studioToolbar{min-height:52px;padding:4px 14px 8px;display:flex;align-items:center;gap:6px}
+.studioLoading,.studioFallback{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
+.studioLoading{display:grid;place-items:center;color:#dbeaf0;padding:12px;background:radial-gradient(ellipse,#244d66,#10283e 75%)}
+.studioFallback{pointer-events:none}
+.studioSurface canvas:focus-visible{outline:2px solid #84eaff;outline-offset:-3px}
+.player .stageReserve,.processStage .stageReserve,.materialStage .stageReserve{aspect-ratio:1.75;margin:0 0 52px;border-radius:0}
+.explorerPanel .managedViewport>.studioSurface{aspect-ratio:1.85}
+.explorerPanel .stageReserve{aspect-ratio:1.85}
+.industryExplorer .explorerPanel .player .studioSurface{aspect-ratio:1.85}
+.explorerPanel .caption{min-height:70px}
+.explorerEyebrow{color:#00617b}
+#contact .quoteProgressItem{color:#3b5362}
+#contact .quoteProgressItem.active{color:#102b3f}
+#contact .quoteOptionCopy>span,#contact .quoteFieldNote,#contact .quoteActionHint,#contact .quoteLead{color:#3f5968}
+.quoteStepDot{color:#344e60}
+.explorerChoices button>span:nth-child(2)>span,.materialProperties dt{color:#3e5b6b}
+.explorerLink{color:#006987}
+#infrastructure .processCopy .explorerLink{color:#8ae6f8}
+@media(min-width:1000px){
+ .serviceExplorer{grid-template-columns:minmax(270px,.78fr) minmax(0,1.22fr);align-items:stretch}
+ .serviceExplorer .explorerPanel{grid-template-columns:minmax(0,1fr);gap:10px}
+ .serviceExplorer .explorerCopy h3{font-size:clamp(24px,2.1vw,33px)}
+ .serviceExplorer .explorerCopy p{font-size:14px;line-height:1.5;margin-bottom:5px}
+ .serviceExplorer .explorerLink{min-height:29px}
+ .serviceExplorer .explorerPanel .managedViewport>.studioSurface,.serviceExplorer .stageReserve{aspect-ratio:2.15}
+ .explorerChoices button{min-height:69px}
+}
+@media(max-width:760px){
+ .managedViewport>.studioSurface,.explorerPanel .managedViewport>.studioSurface,.industryExplorer .explorerPanel .player .studioSurface,.player .stageReserve,.processStage .stageReserve,.materialStage .stageReserve{aspect-ratio:1.42}
+ .managedViewport>.studioToolbar{padding:4px 10px 8px}
+}
