@@ -27,11 +27,26 @@ const ref=useRef(),[mode,set]=state(2),[available,setAvailable]=state(true)
 const instance=useRef(),modeRef=useRef(mode)
 modeRef.current=mode
 effect(()=>{
- let visible=false,disposed=false,job=0
- const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current,setAvailable)})}
- const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;start()},{rootMargin:'0px'})
- io.observe(ref.current);window.addEventListener('afprintend',start)
- return()=>{disposed=true;cancelAnimationFrame(job);io.disconnect();window.removeEventListener('afprintend',start);instance.current?.dispose()}
+ let visible=false,disposed=false,job=0,idleJob=0,warmAllowed=false
+ const printing=()=>document.documentElement.classList.contains('af-printing')
+ const start=()=>{
+  if(disposed||!visible||printing())return
+  if(instance.current){instance.current.start();return}
+  cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current,setAvailable)})
+ }
+ const warm=()=>{
+  warmAllowed=true
+  // Only prewarm an onscreen knot on devices with a spare idle window.
+  // It renders its first frame behind the overlay, then pauses until reveal.
+  if(disposed||!visible||!printing()||instance.current||idleJob||!window.requestIdleCallback)return
+  idleJob=requestIdleCallback(deadline=>{idleJob=0;if(!disposed&&visible&&printing()&&!instance.current){
+   if(deadline.timeRemaining()>=12)instance.current=mount(ref.current,modeRef.current,setAvailable,{paused:true})
+   else warm()
+  }})
+ }
+ const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible&&warmAllowed)warm();start()},{rootMargin:'0px'})
+ io.observe(ref.current);window.addEventListener('afintrowarm',warm);window.addEventListener('afprintend',start)
+ return()=>{disposed=true;cancelAnimationFrame(job);if(idleJob)window.cancelIdleCallback?.(idleJob);io.disconnect();window.removeEventListener('afintrowarm',warm);window.removeEventListener('afprintend',start);instance.current?.dispose()}
 },[])
 effect(()=>instance.current?.setMode(mode),[mode])
 return <aside className="knotHero"><canvas tabIndex={available?0:-1} aria-label="3D knot forming from two curved tubes. Drag or use arrow keys to rotate, pinch or use plus and minus to zoom, Home to reset." className="heroModel" ref={ref}/>{available&&<div className="knotTools"><div className="knotModes" role="group" aria-label="Knot viewing mode">{['CAD','Layers','Finished'].map((label,i)=><button key={label} aria-pressed={mode===i} onClick={()=>set(i)}>{label}</button>)}</div><div className="knotActions"><small className="knotHint"><span className="desktopOrbitHint">Drag to rotate · Ctrl + scroll to zoom</span><span className="mobileOrbitHint">Drag to rotate · Pinch to zoom</span></small><div className="knotViewActions"><button className="knotReset" onClick={()=>instance.current?.resetView()} aria-label="Reset view of knot">Reset view</button><button className="knotReplay" aria-label="Replay knot formation" onClick={()=>{set(2);instance.current?.replay()}}>↻ Replay</button></div></div></div>}</aside>}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {advanceFabricationTime} from './FabricationClock.js'
 
 const clamp=(v)=>Math.max(0,Math.min(1,v))
 const ease=(t,a,b)=>{let x=clamp((t-a)/(b-a));return x*x*(3-2*x)}
@@ -13,8 +14,10 @@ function printed(color){
   s.vertexShader='varying vec3 afWorld; varying vec3 afNormal;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nafWorld=(modelMatrix*vec4(position,1.)).xyz;afNormal=normal;')
   s.fragmentShader='varying vec3 afWorld; varying vec3 afNormal;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    float edge=1.-smoothstep(.35,.85,abs(afNormal.y));
-   float band=0.5+0.5*cos(afWorld.y*390.);
-   outgoingLight*=1.-edge*.17*band;
+   float layer=afWorld.y*62.;
+   float band=0.5+0.5*cos(layer*6.2831853);
+   float detail=1.-smoothstep(.10,.45,fwidth(layer));
+   outgoingLight*=1.-edge*.12*band*detail;
    #include <opaque_fragment>`)
  }
  return mat
@@ -26,7 +29,7 @@ function box(parent,w,h,d,m,x=0,y=0,z=0,r=.025){
  return mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w*.2,h*.2,d*.2)),m,parent,x,y,z)
 }
 function cylinder(parent,r,h,m,x=0,y=0,z=0,r2=r){
- return mesh(new T.CylinderGeometry(r,r2,h,24),m,parent,x,y,z)
+ return mesh(new T.CylinderGeometry(r,r2,h,40),m,parent,x,y,z)
 }
 function shapeFrom(commands){
  const shape=new T.Shape()
@@ -41,12 +44,12 @@ function shapeFrom(commands){
 const leftShape=shapeFrom([['M',57,75],['L',75,75],['Q',84,75,80,82],['L',56,122],['Q',54,126,49,126],['L',35,126],['Q',27,126,30,119],['L',49,83],['Q',53,75,57,75]])
 const rightShape=shapeFrom([['M',76,38],['L',97,38],['Q',102,38,105,44],['L',145,111],['Q',151,126,138,126],['L',79,126],['Q',67,126,72,115],['L',82,102],['L',105,102],['L',72,46],['Q',68,38,76,38]])
 function extrude(shape,depth){
- const g=new T.ExtrudeGeometry(shape,{depth:depth-.024,bevelEnabled:true,bevelThickness:.012,bevelSize:.011,bevelSegments:2,curveSegments:12,steps:1})
+ const g=new T.ExtrudeGeometry(shape,{depth:depth-.024,bevelEnabled:true,bevelThickness:.012,bevelSize:.011,bevelSegments:3,curveSegments:24,steps:1})
  g.rotateX(-Math.PI/2);g.translate(0,.012,0);return g
 }
 function lights(scene){
- scene.add(new T.HemisphereLight(0xd8f1ff,0x283745,2))
- for(const [x,y,z,c,i] of [[-4,7,6,0xffffff,3.7],[5,4,-4,0xb8eaff,3.0],[2,3,7,0xffffff,1.2]]){
+ scene.add(new T.HemisphereLight(0xeaf4ff,0x273746,1.65))
+ for(const [x,y,z,c,i] of [[-4,7,6,0xffffff,3.0],[5,4,-4,0xb8eaff,2.1],[2,3,7,0xffffff,1.4]]){
   const light=new T.DirectionalLight(c,i);light.position.set(x,y,z);scene.add(light)
  }
 }
@@ -95,7 +98,7 @@ function makePrint(){
  const glow=M(0x8cf6ff,0,.4);glow.emissive.setHex(0x00a8eb);glow.emissiveIntensity=.85
  const tip=mesh(new T.SphereGeometry(.025,12,8),glow,head,0,.065,0)
  const baseH=.24,partH=.115
- const base=mesh(new T.CylinderGeometry(1.32,1.32,baseH,96,1),printed(navy),scene,-2.5*unit,0,-1.5*unit)
+ const base=mesh(new T.CylinderGeometry(1.32,1.32,baseH,160,1),printed(navy),scene,-2.5*unit,0,-1.5*unit)
  base.geometry.translate(0,baseH/2,0)
  const left=mesh(extrude(leftShape,partH),printed(cyan),scene,-2.82,0,.12)
  const right=mesh(extrude(rightShape,partH),printed(cyan),scene,2.83,0,-.10)
@@ -108,7 +111,7 @@ function makePrint(){
  })
  const camera=new T.OrthographicCamera(-4,4,3,-3,.1,100)
  function update(t,w,h,badgeW){
-  const build=(a,b,l)=>Math.floor(ease(t,a,b)*l)/l
+  const build=(a,b,l)=>ease(t,a,b)
   const f=build(.12,.79,29),g=build(.90,1.24,14),j=build(1.36,1.73,14)
   base.visible=f>0;base.scale.y=Math.max(.001,f)
   left.visible=g>0;left.scale.y=Math.max(.001,g)
@@ -202,16 +205,16 @@ function makeMold(img){
  }
  return {scene,camera,update}
 }
-export function startFabrication(el,logo){
+export function startFabrication(el,logo,{onProgress,onComplete,onFailure}={}){
  const canvas=el.querySelector('.af-render'),badge=el.querySelector('.af-badge'),mold=el.querySelector('.af-mold'),stage=el.querySelector('.af-stage')
  if(!canvas||!badge||!mold||innerWidth<600)return null
  let renderer,frame=0,stopped=false,print,machining
  try{
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:false,powerPreference:'high-performance'})
+  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'})
   if(!context)return null
-  renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:false,powerPreference:'high-performance'})
-  renderer.debug.onShaderError=()=>{throw Error('Intro shader unavailable')};renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.15,Math.sqrt(1250000/(el.clientWidth*el.clientHeight))));renderer.outputColorSpace=T.SRGBColorSpace
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06
+  renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,powerPreference:'high-performance'})
+  renderer.debug.onShaderError=()=>{throw Error('Intro shader unavailable')};renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.25),1.65,Math.sqrt(3600000/(el.clientWidth*el.clientHeight))));renderer.outputColorSpace=T.SRGBColorSpace
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.autoClear=false
   renderer.setSize(el.clientWidth,el.clientHeight,false)
   print=makePrint();machining=makeMold(logo)
  }catch(err){renderer?.dispose();return null}
@@ -222,17 +225,23 @@ export function startFabrication(el,logo){
   const y=totalH-rect.y-rect.h
   renderer.setViewport(rect.x,y,rect.w,rect.h);renderer.setScissor(rect.x,y,rect.w,rect.h);renderer.render(scene,camera)
  }
- let start=performance.now()
- function draw(now){
+ let last=0,t=0,complete=false
+ function draw(){
   if(stopped)return
-  const t=Math.min(2.65,(now-start)/1150)
+  // Use the same monotonic, frame-limited clock for both scenes and the
+  // handoff. A delayed callback or shader compile cannot rewind a print.
+  const now=performance.now()
+  if(last)t=advanceFabricationTime(t,now-last)
+  last=now
   renderer.setScissorTest(false);renderer.clear();renderer.setScissorTest(true)
-  print.update(t,bounds.width,bounds.height,b.width)
+  print.update(Math.min(t,2.65),bounds.width,bounds.height,b.width)
   region({x:bounds.left,y:bounds.top,w:bounds.width,h:bounds.height},print.scene,print.camera)
-  if(t<2.42){machining.update(t,moldRect.w,moldRect.h,m.width,m.height);region(moldRect,machining.scene,machining.camera)}
-  if(t<2.65)frame=requestAnimationFrame(now=>{try{draw(now)}catch{dispose();el.classList.remove('af-3d-active')}})
+  if(t<2.42){renderer.setScissorTest(false);renderer.clearDepth();renderer.setScissorTest(true);machining.update(t,moldRect.w,moldRect.h,m.width,m.height);region(moldRect,machining.scene,machining.camera)}
+  onProgress?.(t)
+  if(t>=2.84&&!complete){complete=true;onComplete?.()}
+  if(!stopped&&!complete)frame=requestAnimationFrame(()=>{try{draw()}catch{lost()}})
  }
- function lost(){if(!stopped){dispose();el.classList.remove('af-3d-active')}}
+ function lost(){if(!stopped){dispose();el.classList.remove('af-3d-active');onFailure?.()}}
  function dispose(){
   if(stopped)return;stopped=true;cancelAnimationFrame(frame);canvas.removeEventListener('webglcontextlost',lost)
   const geometries=new Set(),materials=new Set(),textures=new Set([print.shadow])
@@ -240,6 +249,6 @@ export function startFabrication(el,logo){
   geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())
   renderer.dispose();renderer.forceContextLoss()
  }
- try{renderer.compile(print.scene,print.camera);renderer.compile(machining.scene,machining.camera);start=performance.now();draw(start)}catch(err){dispose();return null}
+ try{renderer.compile(print.scene,print.camera);renderer.compile(machining.scene,machining.camera);draw();last=performance.now()}catch(err){dispose();return null}
  canvas.addEventListener('webglcontextlost',lost);el.classList.add('af-3d-active');return {dispose}
 }

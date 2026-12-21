@@ -35,27 +35,42 @@ function finishEntrance(){
   // Match the exact source image crop: emblem = first 181px; wordmark = right 338px.
   Object.assign(mold.style,{left:b.left+b.width*193/531+'px',top:b.top+'px',width:b.width*338/531+'px',height:b.height+'px'})
   clearTimeout(window.afPrintTimeout)
-  window.afPrintTimeout=setTimeout(dismiss,6200)
-  rendering=startFabrication(el,logo)
-  el.classList.add('af-running')
-  timers.push(setTimeout(()=>{
-   if(closed||!el.isConnected)return
-   // The wordmark is revealed in-place, never translated.
-   root.classList.add('af-word-ready');mold.style.visibility='hidden'
-  },2820))
-  timers.push(setTimeout(()=>{
-   if(closed||!el.isConnected)return
+  // Only one timeline controls the WebGL print and wordmark. The CSS-only
+  // version has its own matching sequence, used solely if WebGL is unavailable.
+  let flown=false,wordReady=false,warmed=false
+  const revealWord=()=>{if(closed||wordReady)return;wordReady=true;root.classList.add('af-word-ready');mold.style.visibility='hidden'}
+  const fly=()=>{
+   if(closed||!el.isConnected||flown)return
+   flown=true;revealWord()
    const target=logo.getBoundingClientRect(),m=badge.getBoundingClientRect()
    if(!target.width||!m.width)return dismiss()
    const final=badge.querySelector('.af-final-face')
    final.style.animation='none';final.style.opacity='1'
-   if(rendering){rendering.dispose();rendering=null;el.querySelector('.af-render').style.visibility='hidden'}
+   if(rendering){rendering.dispose();rendering=null}
+   el.querySelector('.af-render').style.visibility='hidden'
    badge.querySelector('.af-print-svg').style.visibility='hidden'
    const dx=target.left+target.width*181/531/2-m.left-m.width/2,dy=target.top+target.height/2-m.top-m.height/2
-   for(const selector of ['.af-bed','.af-back'])el.querySelector(selector)?.animate([{opacity:1},{opacity:0}],{duration:520,fill:'forwards',easing:'ease-out'})
-   flight=badge.animate([{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+target.width*181/531/m.width+')'}],{duration:760,easing:'cubic-bezier(.22,.78,.25,1)',fill:'forwards'})
+   for(const selector of ['.af-bed','.af-back'])el.querySelector(selector)?.animate([{opacity:1},{opacity:0}],{duration:800,fill:'forwards',easing:'ease-out'})
+   flight=badge.animate([{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+target.width*181/531/m.width+')'}],{duration:800,easing:'cubic-bezier(.45,.05,.18,1)',fill:'forwards'})
    flight.finished.then(dismiss,dismiss)
-  },3100))
+  }
+  window.afPrintTimeout=setTimeout(dismiss,10000)
+  const final=badge.querySelector('.af-final-face')
+  rendering=startFabrication(el,logo,{
+   onProgress(t){
+    if(t>=1.55&&!warmed){warmed=true;window.dispatchEvent(new Event("afintrowarm"))}
+    if(t>=2.42)revealWord()
+    if(t>=2.65)final.style.opacity=String(Math.min(1,(t-2.65)/.18))
+   },
+   onComplete:fly,
+   onFailure:fly
+  })
+  el.classList.add('af-running')
+  if(!rendering){
+   timers.push(setTimeout(()=>window.dispatchEvent(new Event("afintrowarm")),1700))
+   timers.push(setTimeout(revealWord,2820))
+   timers.push(setTimeout(fly,3100))
+  }
  }
  begin()
 }

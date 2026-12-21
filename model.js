@@ -6,7 +6,7 @@ import {layerPoses,LAYER_DURATION} from './KnotLayers'
 import {bakeKnotOcclusion} from './KnotLighting'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
-export function mount(canvas,mode=2,onAvailable){
+export function mount(canvas,mode=2,onAvailable,{paused=false}={}){
  let renderer,gpu=null,cpu=null,softwareCanvas=null,usingSoftware=false
  function enableSoftware(){
   if(cpu){usingSoftware=true;renderer=cpu;return true}
@@ -30,7 +30,7 @@ export function mount(canvas,mode=2,onAvailable){
  catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'default',failIfMajorPerformanceCaveat:true})}catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:true})}catch{}}}
  if(gpu){const gl=gpu.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');if(info&&/swiftshader|llvmpipe|software renderer|microsoft basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){gpu.dispose();gpu.forceContextLoss();gpu=null}}
  if(gpu){renderer=gpu;canvas.dataset.renderer='webgl'}
- else if(!enableSoftware()){canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
+ else if(!enableSoftware()){canvas.classList.add('fallback');onAvailable?.(false);return {start(){},setMode(){},replay(){},resetView(){},dispose(){}}}
  onAvailable?.(true)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
  cam.position.z=11.2
@@ -128,7 +128,7 @@ export function mount(canvas,mode=2,onAvailable){
   }catch{sliceFailed=true;if(allowSync)installSlices(createSlices(g,10))}
  }
  const media=matchMedia('(prefers-reduced-motion: reduce)')
- let reduced=media.matches,chosen=mode,elapsed=reduced||mode!==2?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
+ let reduced=media.matches,chosen=mode,elapsed=reduced||mode!==2?INTRO_END:.55,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
  let quality=1,slow=0,good=0,softwareCost=0,x=.33,y=-.25,rx=x,ry=y,first=true
  const pointers=new Map()
  let vx=0,vy=0,zoom=1,rz=1,resume=1,lastInput=-Infinity,lastMove=0,pinch=0,compact=false
@@ -142,8 +142,8 @@ export function mount(canvas,mode=2,onAvailable){
   if(!visible||document.hidden||disposed||lost)return
   // Keep the software path responsive and avoid monopolizing the CPU.
   if(usingSoftware&&!reduced&&last&&now-last<25){schedule();return}
-  const real=last?(now-last)/1000:0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
-  if(last&&!reduced){
+  const real=last&&!paused?Math.max(0,(now-last)/1000):0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
+  if(last&&!reduced&&!paused){
    slow=(usingSoftware?softwareCost>48:real>.026)?slow+1:Math.max(0,slow-1)
    if(slow>=12&&quality>(usingSoftware?.90:.82)){quality=Math.max(usingSoftware?.90:.82,quality*(usingSoftware?.92:.84));slow=0;good=0;fit()}
    if(usingSoftware?softwareCost<29:real<.019){if(++good>(usingSoftware?360:compact?120:180)&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
@@ -218,7 +218,7 @@ export function mount(canvas,mode=2,onAvailable){
    if(!recovered){lost=true;cpu?.dispose();softwareCanvas?.remove();cpu=null;softwareCanvas=null;usingSoftware=false;delete canvas.dataset.renderer;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);return}
   }
   canvas.classList.add('modelReady');first=false
-  if(!reduced)schedule()
+  if(!reduced&&!paused)schedule()
  }
  function schedule(){if(!frame&&visible&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
  const observer=new IntersectionObserver(([e])=>{if(visible!==e.isIntersecting)last=0;visible=e.isIntersecting;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
@@ -283,5 +283,5 @@ export function mount(canvas,mode=2,onAvailable){
   canvas.dataset.renderer='webgl';lost=false;quality=1;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()
  }
  canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
- return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
+ return {start(){if(!paused)return;paused=false;last=0;schedule()},setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
 }

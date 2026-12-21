@@ -12,7 +12,7 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 #fabrication .af-print-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #fabrication .af-render{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:1}
 #fabrication.af-3d-active .af-render{display:block}
-#fabrication.af-3d-active .af-print-svg,#fabrication.af-3d-active .af-bed,#fabrication.af-3d-active .af-die,#fabrication.af-3d-active .af-ram,#fabrication.af-3d-active .af-flow{visibility:hidden}
+#fabrication.af-3d-active .af-print-svg,#fabrication.af-3d-active .af-bed,#fabrication.af-3d-active .af-die,#fabrication.af-3d-active .af-ram,#fabrication.af-3d-active .af-flow,#fabrication.af-3d-active .af-word-cavity,#fabrication.af-3d-active .af-word-fill{visibility:hidden}
 #fabrication.af-3d-active .af-badge{z-index:2}
 #fabrication .af-final-face{position:absolute;inset:0;background:url(/logo.jpg) left center / 293.37016575% 100% no-repeat;clip-path:circle(44.3% at 48.6% 49.2%);opacity:0}
 #fabrication .af-deposit{clip-path:inset(100% 0 0)}
@@ -26,7 +26,8 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 #fabrication.af-running .af-right{animation:afAssembleRight .58s cubic-bezier(.25,.75,.18,1) 1.77s both}
 #fabrication.af-running .af-head{animation:afTool 1.48s linear .05s both}
 #fabrication.af-running .af-final-face{animation:afExactFace .18s ease-out 2.83s both}
-#fabrication.af-3d-active.af-running .af-final-face{animation:afExactFace .18s ease-out 2.90s both}
+#fabrication.af-3d-active.af-running .af-final-face{animation:none;opacity:0}
+#fabrication.af-3d-active .af-final-face{will-change:opacity}
 @keyframes afDeposit{to{clip-path:inset(0)}}
 @keyframes afAssembleLeft{0%{transform:translate(-90px,19px)}28%{transform:translate(-76px,2px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
 @keyframes afAssembleRight{0%{transform:translate(98px,-12px)}28%{transform:translate(80px,-27px)}76%{transform:translate(0,-6px)}100%{transform:translate(0,0)}}
