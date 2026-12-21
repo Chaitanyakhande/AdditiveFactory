@@ -196,3 +196,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 /* Don't show a completed knot before the incoming strands arrive. */
 .knotHero .heroModel:not(.modelReady):not(.fallback){background:none}
 .knotHero .heroModel.fallback{background:url(/poster.jpg) center/contain no-repeat}
+
+/* Separate software surface retains the original canvas as the input target. */
+.knotHero .knotSoftware{position:absolute;top:0;left:0;display:block;pointer-events:none;aspect-ratio:auto;z-index:0;max-width:none}
+.knotHero .heroModel[data-renderer=software]{background:none}

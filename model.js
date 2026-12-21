@@ -1,10 +1,27 @@
 import * as T from 'three'
+import {knotSoftware} from './KnotSoftware'
 import {createKnot,createRope,arcRanges,createSlices,smooth,FORM_END} from './KnotGeometry'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
 export function mount(canvas,mode=2,onAvailable){
- let renderer
- try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}catch{canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
+ let renderer,gpu=null,cpu=null,softwareCanvas=null,usingSoftware=false
+ function enableSoftware(){
+  if(cpu){usingSoftware=true;renderer=cpu;return true}
+  try{
+   // The WebGL canvas may already own a context. Keep the input canvas in
+   // place and add an independent, transparent 2D rendering surface.
+   softwareCanvas=document.createElement('canvas')
+   softwareCanvas.className='knotSoftware';softwareCanvas.setAttribute('aria-hidden','true')
+   cpu=knotSoftware(softwareCanvas)
+   canvas.parentElement.insertBefore(softwareCanvas,canvas.nextSibling)
+   renderer=cpu;usingSoftware=true;canvas.dataset.renderer='software'
+   canvas.classList.remove('fallback');return true
+  }catch{softwareCanvas?.remove();softwareCanvas=null;return false}
+ }
+ try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}
+ catch{try{gpu=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false})}catch{}}
+ if(gpu){renderer=gpu;canvas.dataset.renderer='webgl'}
+ else if(!enableSoftware()){canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
  onAvailable?.(true)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
  cam.position.z=11.2
@@ -101,11 +118,13 @@ export function mount(canvas,mode=2,onAvailable){
  function draw(now=performance.now()){
   frame=0
   if(!visible||document.hidden||disposed||lost)return
+  // Keep the software path responsive and avoid monopolizing the CPU.
+  if(usingSoftware&&!reduced&&last&&now-last<25){schedule();return}
   const real=last?(now-last)/1000:0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
   if(last&&!reduced){
-   slow=real>.026?slow+1:Math.max(0,slow-1)
+   slow=real>(usingSoftware?.055:.026)?slow+1:Math.max(0,slow-1)
    if(slow>=12&&quality>.62){quality=Math.max(.62,quality*.84);slow=0;good=0;fit()}
-   if(real<.019){if(++good>360&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
+   if(real<(usingSoftware?.039:.019)){if(++good>360&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
   }
   last=now
   if(reduced)elapsed=INTRO_END
@@ -162,7 +181,11 @@ export function mount(canvas,mode=2,onAvailable){
   cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*1.05)/rz
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
   group.position.y=.065*Math.sin(phase*2)*idle
-  renderer.render(scene,cam)
+  try{renderer.render(scene,cam)}catch{
+   let recovered=false
+   if(!usingSoftware&&enableSoftware()){try{quality=1;fit();renderer.render(scene,cam);recovered=true}catch{}}
+   if(!recovered){lost=true;cpu?.dispose();softwareCanvas?.remove();cpu=null;softwareCanvas=null;usingSoftware=false;delete canvas.dataset.renderer;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);return}
+  }
   canvas.classList.add('modelReady');first=false
   if(!reduced)schedule()
  }
@@ -175,10 +198,12 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=Math.min(devicePixelRatio,compact?1.7:1.8,Math.sqrt(900000/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(1,Math.sqrt(240000/(w*h)))*quality:Math.min(devicePixelRatio,compact?1.7:1.8,Math.sqrt(900000/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
-  if(canvas.width!==pw||canvas.height!==ph)renderer.setSize(pw,ph,false)
+  const surface=usingSoftware?softwareCanvas:canvas
+  if(usingSoftware){softwareCanvas.style.width=w+'px';softwareCanvas.style.height=h+'px'}
+  if(surface.width!==pw||surface.height!==ph||usingSoftware&&!surface.dataset.sized){renderer.setSize(pw,ph,false);surface.dataset.sized='true'}
  }
  const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);fit()
  const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
@@ -215,8 +240,17 @@ export function mount(canvas,mode=2,onAvailable){
   else if(e.key==='-'){e.preventDefault();zoomBy(1/1.12)}
   else if(e.key==='Home'){e.preventDefault();resetView()}
  }
- function contextLost(e){e.preventDefault();lost=true;pointers.clear();vx=vy=0;pinch=0;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);cancelAnimationFrame(frame);frame=0}
- function contextRestored(){lost=false;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()}
+ function contextLost(e){
+  e.preventDefault();if(!gpu||usingSoftware)return
+  pointers.clear();vx=vy=0;pinch=0
+  if(enableSoftware()){lost=false;quality=1;last=0;fit();onAvailable?.(true);schedule()}
+  else{lost=true;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);cancelAnimationFrame(frame);frame=0}
+ }
+ function contextRestored(){
+  if(!gpu)return
+  if(usingSoftware){cpu?.dispose();softwareCanvas?.remove();cpu=null;softwareCanvas=null;usingSoftware=false;renderer=gpu}
+  canvas.dataset.renderer='webgl';lost=false;quality=1;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()
+ }
  canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
- return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();renderer.dispose();renderer.forceContextLoss()}}
+ return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
 }
