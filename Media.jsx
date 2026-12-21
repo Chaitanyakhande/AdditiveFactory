@@ -197,6 +197,8 @@ export function Gallery({api,page,site}){
  const full=/^\/gallery\/?$/.test(location.pathname)
  const [items,set]=useState(()=>Date.now()<expires?recent:undefined),[filter,select]=useState(null),[active,open]=useState()
  const root=useRef()
+ const [orbit,setOrbit]=useState(false),[position,setPosition]=useState(0)
+ const swipe=useRef(null)
  useEffect(()=>{
   if(items)return
   let active=true
@@ -217,12 +219,16 @@ export function Gallery({api,page,site}){
  return <section ref={root} className="portfolio" id="gallery">
  <small>PROJECT GALLERY</small><div className="workTitle"><Title>{full?'Our work':'Built at Additive Factory'}<em>.</em></Title>
  {!full&&<a href="/gallery/">View all projects ↗</a>}</div>
- {page<0&&pool.some(p=>p.page>=0)&&<div className="workFilters">{[null,...new Set(pool.map(p=>p.page))].map(i=><button key={String(i)} aria-pressed={filter===i} onClick={()=>select(i)}>{i===null?'All':i===-1?'General':site['service'+(i+1)]}</button>)}</div>}
- <p>Open a project to see how it was made. Look for the 3D label to turn a model and see it from different angles.</p><div className="mosaic" key={String(filter)}>{list.map((p,i)=><button key={i} className="tile" style={{'--delay':(i%6)*60+'ms'}} onClick={()=>open(p)}>
+ {page<0&&pool.some(p=>p.page>=0)&&<div className="workFilters">{[null,...new Set(pool.map(p=>p.page))].map(i=><button key={String(i)} aria-pressed={filter===i} onClick={()=>{select(i);setPosition(0)}}>{i===null?'All':i===-1?'General':site['service'+(i+1)]}</button>)}</div>}
+ <p>Open a project to see how it was made. Look for the 3D label to explore its model.</p>
+ {list.length>1&&<div className="galleryViewSwitch" role="group" aria-label="Gallery layout"><button aria-pressed={!orbit} onClick={()=>setOrbit(false)}>Grid</button><button aria-pressed={orbit} onClick={()=>{setPosition(0);setOrbit(true)}}>3D gallery</button></div>}
+ {orbit&&list.length>1?<div className="orbitGallery" onPointerDown={e=>{swipe.current=e.clientX}} onPointerUp={e=>{if(swipe.current!==null&&Math.abs(e.clientX-swipe.current)>45){setPosition(v=>(v+(e.clientX<swipe.current?1:-1)+list.length)%list.length)}swipe.current=null}} onPointerCancel={()=>swipe.current=null}>
+ <div className="orbitStage">{list.map((p,i)=>{let delta=(i-position%list.length+list.length)%list.length;if(delta>list.length/2)delta-=list.length;return <button key={i} className="orbitCard tile" style={{'--offset':delta,'--distance':Math.abs(delta),zIndex:10-Math.abs(delta)}} hidden={Math.abs(delta)>2} tabIndex={delta===0?0:-1} aria-label={delta===0?'Open '+name(p):'Focus '+name(p)} onClick={()=>delta===0?open(p):setPosition(i)}><img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/><span className="tileText"><span>{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span></button>})}</div>
+ <div className="orbitControls"><button aria-label="Previous project" onClick={()=>setPosition(v=>(v-1+list.length)%list.length)}>←</button><span aria-live="polite">{position%list.length+1} / {list.length}</span><button aria-label="Next project" onClick={()=>setPosition(v=>(v+1)%list.length)}>→</button><button onClick={()=>open(list[position%list.length])}>View project ↗</button></div></div>:<div className="mosaic" key={String(filter)}>{list.map((p,i)=><button key={i} className="tile" style={{'--delay':(i%6)*60+'ms'}} onClick={()=>open(p)}>
  <img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/>
  <span className="tileIndex">{String(i+1).padStart(2,'0')}{p.parts?.length?' / 3D':''}</span>
  <span className="tileText"><span>{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span><span className="launch" aria-hidden="true">↗</span>
- </button>)}</div>
+ </button>)}</div>}
  {active&&<Details p={active} site={site} close={()=>open(null)}/>}</section>
 }
 

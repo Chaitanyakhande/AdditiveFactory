@@ -2,6 +2,7 @@ import slugs from './routes.json'
 import {Viewer} from './Studio'
 import React,{useState,useEffect,useRef} from 'react'
 import seed from './catalogue.json'
+import './experimental-motion.css'
 export const guides=[
 ["Printing a bracket", "Software divides the design into thin layers.", "The printer follows each layer, laying down melted plastic.", "The layers join to form a bracket we can smooth or paint."],
 ["Making matching copies", "We make a soft silicone mould around the first piece.", "We fill the mould with liquid plastic and remove trapped air.", "When the plastic sets, we open the mould and lift out the copy."],
@@ -58,8 +59,11 @@ const choose=(i)=>{
 }
 const recommended=[0,2,0,0,3,0,3,0,4,0]
 return <div className={industry?'industryExplorer':'serviceExplorer'}>
- <div className="explorerChoices" role="group" aria-label={industry?'Choose an industry':'Choose a service'}>{list.map((title,i)=><button key={i} aria-pressed={selected===i} onClick={()=>choose(i)}>
- <span className={'explorerIcon icon-'+(industry?'industry':'service')+'-'+i} aria-hidden="true">{industry?['◉','⌁','⌘','✚','▥','▣','▤','◇','⊞','◡'][i%10]:['▱','◫','⌖','▥','⊞'][i]}</span><span><strong>{title}</strong>{!industry&&<span>{d['need'+(i+1)]}</span>}</span><span className="explorerArrow" aria-hidden="true">↗</span></button>)}</div>
+ <div className="explorerChoices visualChoices" role="group" aria-label={industry?'Choose an industry':'Choose a service'}>{list.map((title,i)=>{
+ const scene=industry?names.findIndex(n=>n.toLowerCase()===title.trim().toLowerCase())+11:i
+ return <button key={i} aria-pressed={selected===i} onClick={()=>choose(i)}>
+ {(!industry||scene>=11)&&<img className="choicePreview" src={'/studio/process-'+scene+'.webp'} alt="" loading="lazy" decoding="async"/>}
+ <span className="choiceMeta"><strong>{title}</strong>{!industry&&<span>{d['need'+(i+1)]}</span>}</span><span className="explorerArrow" aria-hidden="true">↗</span></button>})}</div>
  <div ref={panel} className="explorerPanel" aria-label={list[selected]}>
  {guide?<><div className="explorerCopy"><div className="explorerEyebrow">{industry?'Application example':list[selected]}</div><h3>{guide[0]}</h3>{!industry&&<p>{d['detail'+(selected+1)]}</p>}
  <a className="explorerLink" href={'/services/'+slugs[industry?recommended[id-5]||0:selected]+'/'}>{industry?'Explore '+d['service'+((recommended[id-5]||0)+1)]:'Explore service'} ↗</a></div><Player key={id} id={id}/></>:<div className="explorerCopy"><h3>{list[selected]}</h3><p>Tell us what you need to make and we’ll help you find a suitable process.</p><a className="explorerLink" href="#contact">Discuss your project ↗</a></div>}

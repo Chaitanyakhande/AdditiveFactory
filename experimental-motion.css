@@ -1,0 +1,56 @@
+/* Preview-only motion layer. No changes to intro or model renderer. */
+.explorerChoices.visualChoices button{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:96px minmax(0,1fr) 18px;gap:14px;min-height:86px;padding:10px!important;transition:background .25s,border-color .25s,box-shadow .25s}
+.explorerChoices.visualChoices .choicePreview{width:96px;height:70px;object-fit:cover;display:block;border-radius:7px;background:#122c42;transition:filter .4s,transform .4s;filter:saturate(.78)}
+.explorerChoices.visualChoices .choiceMeta{position:relative;min-width:0}
+.explorerChoices.visualChoices button[aria-pressed=true]{min-height:112px;background:#eaf8fd;border-color:#00a3cf;box-shadow:inset 3px 0 #09b8f7}
+.explorerChoices.visualChoices button[aria-pressed=true] .choicePreview{height:90px;filter:saturate(1.15)}
+.explorerChoices.visualChoices button:is(:hover,:focus-visible) .choicePreview{filter:saturate(1.2);transform:scale(1.045)}
+.explorerChoices.visualChoices button[aria-pressed=true]::after{content:'';position:absolute;inset:0;pointer-events:none;border:1px solid #44c8ee;opacity:.6;border-radius:inherit}
+.industryExplorer .explorerChoices.visualChoices button{grid-template-columns:1fr;gap:8px;min-height:105px;padding:9px!important;align-content:start}
+.industryExplorer .explorerChoices.visualChoices .choicePreview{width:100%;height:70px}
+.industryExplorer .explorerChoices.visualChoices button[aria-pressed=true] .choicePreview{height:70px}
+.industryExplorer .explorerChoices.visualChoices .explorerArrow{display:none}
+.industryExplorer .explorerChoices.visualChoices button[aria-pressed=true]{background:#e8f7fb}
+.processTimeline{padding:12px 16px 2px;border-top:1px solid #b9e7f02b}
+.timelineLabels,.timelineTicks{display:flex;justify-content:space-between;gap:10px;font:11px 'Roboto Mono',monospace;color:#b5d5e4}
+.timelineLabels{font-weight:700;color:#e3f9ff}
+.processTimeline input{width:100%;height:24px;accent-color:#0bbbea;cursor:ew-resize;margin:6px 0;display:block}
+.timelineTicks{font-size:10px;color:#a4bdcb}
+.galleryViewSwitch{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;background:#e8f0f4;border:1px solid #d2e0e8;border-radius:9px;margin:0 0 18px}
+.galleryViewSwitch button,.orbitControls button{padding:10px 15px;border:0;border-radius:6px;background:transparent;color:#14283d;font-weight:700}
+.galleryViewSwitch button[aria-pressed=true]{background:#14283d;color:white}
+.orbitGallery{background:radial-gradient(ellipse at 50% 45%,#eaf7fb,#d4e3eb);border:1px solid #c7dbe5;border-radius:14px;overflow:hidden;padding:24px 12px 16px;touch-action:pan-y}
+.orbitStage{position:relative;perspective:1100px;height:clamp(260px,35vw,520px);overflow:hidden}
+.orbitStage .orbitCard{position:absolute;margin:0;left:50%;top:50%;width:min(55%,650px);height:83%;transform:translate(-50%,-50%) translateX(calc(var(--offset)*48%)) translateZ(calc(var(--distance)* -150px)) rotateY(calc(var(--offset)*-23deg));transition:transform .65s cubic-bezier(.18,.7,.22,1),opacity .4s;opacity:calc(1 - var(--distance)*.18);box-shadow:0 22px 38px #10283e34}
+.orbitStage .orbitCard[hidden]{display:none}
+.arrived .orbitCard{animation:none}
+.orbitControls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.orbitControls button{background:#fff;border:1px solid #b9d0dc;min-height:42px}
+.orbitControls button:last-child{background:#14283d;color:white}
+.orbitControls span{font:12px 'Roboto Mono',monospace;color:#14283d;min-width:44px;text-align:center}
+.blueprintFlow{position:relative;isolation:isolate}
+.blueprintFlow>div{position:relative;overflow:hidden}
+.blueprintFlow>div:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0c719809 0 1px,transparent 1px 18px),repeating-linear-gradient(0deg,#0c719809 0 1px,transparent 1px 18px);mask-image:linear-gradient(110deg,black,transparent 70%)}
+.blueprintFlow>div:after{content:'';position:absolute;top:0;height:2px;width:100%;left:0;background:linear-gradient(90deg,#0aaad3,#75deee);transform-origin:left;transform:scaleX(0)}
+.blueprintReady>div:after{animation:drawBlueprint .7s cubic-bezier(.2,.8,.2,1) forwards}
+.blueprintReady>div:nth-child(2):after{animation-delay:.22s}.blueprintReady>div:nth-child(3):after{animation-delay:.44s}.blueprintReady>div:nth-child(4):after{animation-delay:.66s}
+@keyframes drawBlueprint{to{transform:scaleX(1)}}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ #services .explorerChoices.visualChoices button{transition:min-height .38s cubic-bezier(.22,.7,.25,1),background .22s,border-color .22s}
+ #services .explorerChoices.visualChoices:hover button:hover{min-height:112px}
+ .industryExplorer .choicePreview{transition:transform .45s,filter .45s}
+ main a.cta{transition:box-shadow .3s,transform .3s,background .3s}
+ main a.cta:hover{transform:translateY(-2px);box-shadow:0 7px 25px #08b7df40,inset 0 1px #ffffff80}
+ .orbitStage .orbitCard:hover{opacity:1}
+}
+@media(max-width:760px){
+ .explorerChoices.visualChoices button{grid-template-columns:76px minmax(0,1fr) 14px;gap:10px;min-height:72px}
+ .explorerChoices.visualChoices .choicePreview{width:76px;height:59px}
+ .explorerChoices.visualChoices button[aria-pressed=true]{min-height:88px}
+ .explorerChoices.visualChoices button[aria-pressed=true] .choicePreview{height:74px}
+ .industryExplorer .explorerChoices.visualChoices button{min-height:99px}
+ .orbitStage .orbitCard{width:75%;height:80%}
+ .orbitStage{height:300px}
+ .orbitControls button{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){.explorerChoices.visualChoices button,.explorerChoices.visualChoices .choicePreview,.orbitStage .orbitCard{transition:none!important}.blueprintReady>div:after{animation:none;transform:scaleX(1)}} 

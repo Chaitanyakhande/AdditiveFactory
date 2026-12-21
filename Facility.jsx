@@ -12,6 +12,7 @@ const useCases=[
 ]
 function ProcessPreview({i}){
  const ref=React.useRef(),driver=React.useRef(),time=React.useRef(matchMedia('(prefers-reduced-motion: reduce)').matches?2.98:0)
+ const scrub=React.useRef(),[playhead,setPlayhead]=useState(0)
  const visible=useVisible(ref,'0px'),[play,setPlay]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),[loaded,setLoaded]=useState(false)
  React.useEffect(()=>{if(visible)setLoaded(true)},[visible])
  React.useEffect(()=>{
@@ -22,13 +23,14 @@ function ProcessPreview({i}){
   if(!last)last=now
   if(now-last>=30){const old=time.current;const delta=Math.min(70,now-last);last=now;if(time.current>=2.98){hold+=delta;if(hold>1400){hold=0;time.current=0}}else time.current=Math.min(2.98,time.current+delta/2200)
    if(driver.current&&old!==time.current)driver.current(time.current)
+   if(scrub.current)scrub.current.value=time.current; if(Math.floor(old)!==Math.floor(time.current))setPlayhead(Math.min(2,Math.floor(time.current)))
   }
   frame=requestAnimationFrame(tick)
  }
  frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)
  },[visible,play])
  const id=[7,0,8,9,1,10][i]
- return <div className="processStage" ref={ref}><div className="stageLabel"><span>{['SLA','FDM','SLS','MJF','Vacuum casting','Surface finishing'][i]}</span><span>Process illustration</span></div>{loaded?<Viewer id={id} driver={driver} playing={play} timeScale={2.2} value={time.current}/>:<div className="stageReserve"/>}<div className="processActions"><button type="button" onClick={()=>setPlay(v=>!v)}>{play?'Ⅱ Pause':'▷ Play'}</button><button type="button" onClick={()=>{time.current=0;driver.current?.(0);setPlay(true)}}>↻ Replay</button></div></div>
+ return <div className="processStage" ref={ref}><div className="stageLabel"><span>{['SLA','FDM','SLS','MJF','Vacuum casting','Surface finishing'][i]}</span><span>Process illustration</span></div>{loaded?<Viewer id={id} driver={driver} playing={play} timeScale={2.2} value={time.current}/>:<div className="stageReserve"/>}<div className="processTimeline"><div className="timelineLabels"><span>Process timeline</span><span>{['Start','Manufacture','Finish'][playhead]}</span></div><input ref={scrub} type="range" min="0" max="2.98" step=".01" defaultValue={time.current} aria-label="Scrub manufacturing process" onChange={e=>{setPlay(false);time.current=+e.target.value;setPlayhead(Math.min(2,Math.floor(time.current)));driver.current?.(time.current)}}/><div className="timelineTicks"><span>Start</span><span>Process</span><span>Complete</span></div></div><div className="processActions"><button type="button" onClick={()=>setPlay(v=>!v)}>{play?'Ⅱ Pause':'▷ Play'}</button><button type="button" onClick={()=>{time.current=0;setPlayhead(0);if(scrub.current)scrub.current.value=0;driver.current?.(0);setPlay(true)}}>↻ Replay</button></div></div>
 }
 export default function Facility({d}){
 const [i,set]=useState(0)

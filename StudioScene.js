@@ -107,7 +107,19 @@ export function assemble(world,id,shape,webgl){
     if(afMaterial>1.5&&afMaterial<2.5)outgoingLight*=1.-.085*(.5+.5*layer)*(1.-smoothstep(.4,2.4,fwidth(afP.y*205.)));
     #include <opaque_fragment>`)
  }
- return i=>{mode.value=i;for(let part of parts){let mat=part.material;mat.color.setHex(materials[i][4]);mat.roughness=materials[i][5];mat.metalness=0;mat.userData.materialStyle=i}}}
+ const rest=parts.map(part=>part.position.clone())
+ return value=>{
+  const i=Math.max(0,Math.min(3,Math.floor(value))),spread=T.MathUtils.smoothstep((value-i)/.9,0,1)
+  mode.value=i
+  parts.forEach((part,j)=>{
+   const mat=part.material;mat.color.setHex(materials[i][4]);mat.roughness=materials[i][5];mat.metalness=0;mat.userData.materialStyle=i
+   part.position.copy(rest[j])
+   if(j===0)part.position.y-=.28*spread
+   else if(j===1)part.position.y+=.48*spread
+   else {part.position.x*=1+.37*spread;part.position.z*=1+.37*spread;part.position.y+=.12*spread}
+  })
+ }
+ }
  const phase=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
  box(0,-.9,0,3.78,.16,2.5,ink)
  box(0,-.815,0,3.64,.026,2.36,0x43627a)
