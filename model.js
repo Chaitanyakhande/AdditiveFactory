@@ -107,7 +107,7 @@ export function mount(canvas,mode=2,onAvailable){
  }
  const media=matchMedia('(prefers-reduced-motion: reduce)')
  let reduced=media.matches,chosen=mode,elapsed=reduced||mode!==2?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
- let quality=1,slow=0,good=0,x=.33,y=-.25,rx=x,ry=y,first=true
+ let quality=1,slow=0,good=0,softwareCost=0,x=.33,y=-.25,rx=x,ry=y,first=true
  const pointers=new Map()
  let vx=0,vy=0,zoom=1,rz=1,resume=1,lastInput=-Infinity,lastMove=0,pinch=0,compact=false
  const clamp=T.MathUtils.clamp
@@ -122,9 +122,9 @@ export function mount(canvas,mode=2,onAvailable){
   if(usingSoftware&&!reduced&&last&&now-last<25){schedule();return}
   const real=last?(now-last)/1000:0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
   if(last&&!reduced){
-   slow=real>(usingSoftware?.055:.026)?slow+1:Math.max(0,slow-1)
-   if(slow>=12&&quality>.62){quality=Math.max(.62,quality*.84);slow=0;good=0;fit()}
-   if(real<(usingSoftware?.039:.019)){if(++good>360&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
+   slow=(usingSoftware?softwareCost>48:real>.026)?slow+1:Math.max(0,slow-1)
+   if(slow>=12&&quality>(usingSoftware?.78:.62)){quality=Math.max(usingSoftware?.78:.62,quality*(usingSoftware?.92:.84));slow=0;good=0;fit()}
+   if(usingSoftware?softwareCost<29:real<.019){if(++good>360&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
   }
   last=now
   if(reduced)elapsed=INTRO_END
@@ -181,7 +181,8 @@ export function mount(canvas,mode=2,onAvailable){
   cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*1.05)/rz
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
   group.position.y=.065*Math.sin(phase*2)*idle
-  try{renderer.render(scene,cam)}catch{
+  const renderStart=usingSoftware?performance.now():0
+  try{renderer.render(scene,cam);if(usingSoftware)softwareCost=softwareCost*.85+(performance.now()-renderStart)*.15}catch{
    let recovered=false
    if(!usingSoftware&&enableSoftware()){try{quality=1;fit();renderer.render(scene,cam);recovered=true}catch{}}
    if(!recovered){lost=true;cpu?.dispose();softwareCanvas?.remove();cpu=null;softwareCanvas=null;usingSoftware=false;delete canvas.dataset.renderer;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);return}
@@ -198,7 +199,7 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=usingSoftware?Math.min(1,Math.sqrt(240000/(w*h)))*quality:Math.min(devicePixelRatio,compact?1.7:1.8,Math.sqrt(900000/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(850000/(w*h)))*quality:Math.min(devicePixelRatio,compact?1.7:1.8,Math.sqrt(900000/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   const surface=usingSoftware?softwareCanvas:canvas

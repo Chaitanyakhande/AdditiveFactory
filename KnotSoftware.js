@@ -10,8 +10,31 @@ export function knotSoftware(canvas){
  const ctx=canvas.getContext('2d',{alpha:true})
  if(!ctx)throw Error('Canvas 2D unavailable')
  let image=null,depth=null,w=0,h=0
- const projected=new WeakMap(),mv=new T.Matrix4(),mp=new T.Matrix4(),normal=new T.Matrix3()
+ const projected=new WeakMap(),occlusion=new WeakMap(),mv=new T.Matrix4(),mp=new T.Matrix4(),normal=new T.Matrix3()
  const stride=13
+ // Bake proximity shadowing between the interwoven strands, not against
+ // the background. The full mesh is static in object space.
+ function ambient(g,p,n,uv){
+  if(occlusion.has(g))return occlusion.get(g)
+  const count=p.length/3
+  if(count!==193*33||!g.index)return null
+  const centers=new Float32Array(192*3)
+  for(let i=0;i<192;i++)for(let j=0;j<32;j++)for(let k=0;k<3;k++)centers[i*3+k]+=p[(i*33+j)*3+k]/32
+  const values=new Float32Array(count)
+  for(let i=0;i<count;i++){
+   const j=i*3,u=uv[i*2],x=p[j],y=p[j+1],z=p[j+2]
+   let shadow=0
+   for(let k=0;k<192;k+=2){
+    const d=Math.abs(k/192-u);if(Math.min(d,1-d)<.095)continue
+    const a=centers[k*3]-x,b=centers[k*3+1]-y,c=centers[k*3+2]-z,ds=a*a+b*b+c*c
+    if(ds>1.65)continue
+    const dist=Math.sqrt(ds),facing=Math.max(0,(a*n[j]+b*n[j+1]+c*n[j+2])/Math.max(.01,dist))
+    shadow=Math.max(shadow,facing*(1-smooth(.48,1.28,dist)))
+   }
+   values[i]=1-.45*shadow
+  }
+  occlusion.set(g,values);return values
+ }
  function setSize(width,height){
   w=canvas.width=Math.max(1,Math.round(width));h=canvas.height=Math.max(1,Math.round(height))
   image=ctx.createImageData(w,h);depth=new Float32Array(w*h)
@@ -28,11 +51,11 @@ export function knotSoftware(canvas){
    const scan=uniforms.scan.value,glow=uniforms.edgeGlow.value,layer=uniforms.layer.value,flow=uniforms.flowPhase.value,flowAmount=uniforms.flowAmount.value,cadScan=uniforms.cadScan.value
    const fullMetal=scan>=1.014,fullCad=scan<=-.014
    const metal=!fullCad,blue=!fullMetal
-   const count=p.length/3
+   const count=p.length/3,ao=ambient(g,p,n,uv)
    let v=projected.get(g)
    if(!v||v.length!==count*stride){v=new Float32Array(count*stride);projected.set(g,v)}
    mv.multiplyMatrices(cam.matrixWorldInverse,mesh.matrixWorld);mp.multiplyMatrices(cam.projectionMatrix,mv);normal.getNormalMatrix(mv)
-   const m=mp.elements,N=normal.elements
+   const m=mp.elements,N=normal.elements,M=mv.elements
    // Cache projection, interpolated light and material colour at every vertex.
    for(let i=0,j=0,k=0,l=0;i<count;i++,j+=3,k+=2,l+=stride){
     const x=p[j],y=p[j+1],z=p[j+2],u=uv[k],vv=uv[k+1]
@@ -47,11 +70,20 @@ export function knotSoftware(canvas){
     if(flowAmount>.001){nx+=.035*Math.cos(wave+.55*Math.sin(vv*TAU))*flowAmount;ny+=.022*Math.sin(wave)*flowAmount}
     const el=1/(Math.hypot(nx,ny,nz)||1);nx*=el;ny*=el;nz*=el
     const a=nx*-.447+ny*.727+nz*.522,b=nx*.835-ny*.193+nz*.514
-    const rim=(1-Math.abs(nz))**2
+    const vx=-(M[0]*x+M[4]*y+M[8]*z+M[12]),vy=-(M[1]*x+M[5]*y+M[9]*z+M[13]),vz=-(M[2]*x+M[6]*y+M[10]*z+M[14])
+    const invV=1/Math.hypot(vx,vy,vz),facing=clamp((nx*vx+ny*vy+nz*vz)*invV),rim=(1-facing)**2
+    const occ=ao?.[i]??1
     const broad=clamp(.18+.57*smooth(-.62,.9,a)+.24*smooth(-.3,.9,b))
     if(metal){
-     const spec=Math.max(0,nx*-.239+ny*.473+nz*.848)**22,soft=Math.max(0,nx*.646+ny*.076+nz*.760)**10
-     let mr=.075+.615*broad+.18*spec+.07*soft+rim*.07,mg=.13+.63*broad+.2*spec+.09*soft+rim*.07,mb=.18+.63*broad+.22*spec+.11*soft+rim*.07
+     // Studio softboxes reflected in the surface, with a narrow,
+     // elongated key highlight and a broad contrasting fill.
+     const rx=2*facing*nx-vx*invV,ry=2*facing*ny-vy*invV,rz=2*facing*nz-vz*invV
+     const key=smooth(.15,.83,-.47*rx+.72*ry+.51*rz)*Math.exp(-4.4*(rx+.43)**2)
+     const strip=Math.max(0,-.36*rx+.78*ry+.51*rz)**12
+     const fill=smooth(.25,.95,.82*rx-.18*ry+.54*rz)
+     const bounce=smooth(.2,.95,-ry)*.12
+     const silver=(.055+.37*broad+.38*key+.31*strip+.22*fill+bounce+.12*rim)*occ
+     let mr=silver*.93,mg=silver*.98+.014,mb=silver*1.02+.028
      if(flowAmount>.001){const ribbon=(.5+.5*Math.cos(wave+.24*Math.sin(vv*TAU)))**7,sweep=ribbon*(.4+.6*Math.max(0,nz)),fill=(.5-.5*Math.cos(wave))**4,dim=1-flowAmount*.075*(1-ribbon)*(1-fill);mr=(mr+flowAmount*(.105*sweep+.016*fill*rim))*dim;mg=(mg+flowAmount*(.13*sweep+.062*fill*rim))*dim;mb=(mb+flowAmount*(.15*sweep+.08*fill*rim))*dim}
      if(cut?.[i]){const blend=layer*.66;mr=mr*(1-blend)+(.05+.11*broad)*blend;mg=mg*(1-blend)+(.135+.185*broad)*blend;mb=mb*(1-blend)+(.17+.2*broad)*blend}
      v[l+6]=mr;v[l+7]=mg;v[l+8]=mb
@@ -100,16 +132,17 @@ export function knotSoftware(canvas){
        const ug=(1-smooth(.06,.85,Math.abs(fract(u*72+.5)-.5)/uWidth))*uFade
        const vg=(1-smooth(.06,.85,Math.abs(fract(vv*14+.5)-.5)/vWidth))*vFade
        const grid=Math.max(ug,vg),q=1-amount
-       r=(wa*v[ai+9]+wb*v[bi+9]+wc*v[ci+9]+grid*.12)*q
-       gg=(wa*v[ai+10]+wb*v[bi+10]+wc*v[ci+10]+grid*.43)*q
-       b=(wa*v[ai+11]+wb*v[bi+11]+wc*v[ci+11]+grid*.54)*q
+       r=(wa*v[ai+9]+wb*v[bi+9]+wc*v[ci+9]+grid*.16)*q
+       gg=(wa*v[ai+10]+wb*v[bi+10]+wc*v[ci+10]+grid*.52)*q
+       b=(wa*v[ai+11]+wb*v[bi+11]+wc*v[ci+11]+grid*.66)*q
       }
       if(amount>.001){
        const hVal=(v[ai+5]+wb*hp1+wc*hp2)*38
-       const texture=(1-smooth(.1,.28+textureWidth*.35,Math.abs(fract(hVal)-.5)))*textureFade*(.038+.035*layer)
-       r+=(wa*v[ai+6]+wb*v[bi+6]+wc*v[ci+6]-texture)*amount
-       gg+=(wa*v[ai+7]+wb*v[bi+7]+wc*v[ci+7]-texture)*amount
-       b+=(wa*v[ai+8]+wb*v[bi+8]+wc*v[ci+8]-texture)*amount
+       const texture=(1-smooth(.1,.28+textureWidth*.35,Math.abs(fract(hVal)-.5)))*textureFade*(.065+.035*layer)
+       const ridge=(1-smooth(.02,.23+textureWidth*.4,Math.abs(fract(hVal+.22)-.5)))*textureFade*.024
+       r+=(wa*v[ai+6]+wb*v[bi+6]+wc*v[ci+6]-texture+ridge)*amount
+       gg+=(wa*v[ai+7]+wb*v[bi+7]+wc*v[ci+7]-texture+ridge)*amount
+       b+=(wa*v[ai+8]+wb*v[bi+8]+wc*v[ci+8]-texture+ridge)*amount
       }
       if(glow>.001){const edge=glow*(1-smooth(.004,.014,Math.abs(distance))),halo=glow*Math.exp(-48*Math.abs(distance));r=(r+.025*halo)*(1-edge)+.72*edge;gg=(gg+.43*halo)*(1-edge)+edge;b=(b+.60*halo)*(1-edge)+edge}
       const out=pixel*4;pixels[out]=r*255;pixels[out+1]=gg*255;pixels[out+2]=b*255;pixels[out+3]=255
@@ -117,6 +150,12 @@ export function knotSoftware(canvas){
     }
    }
   })
+  // Edge-only coverage filtering; never blur the grid or surface texture.
+  for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){
+   const i=yy*w+xx;if(depth[i]===Infinity)continue
+   const missing=(depth[i-1]===Infinity)+(depth[i+1]===Infinity)+(depth[i-w]===Infinity)+(depth[i+w]===Infinity)
+   if(missing)pixels[i*4+3]=255-missing*34
+  }
   ctx.putImageData(image,0,0)
  }
  return {render,setSize,dispose(){image=null;depth=null}}
