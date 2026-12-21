@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {knotSoftware} from './KnotSoftware'
 import {createKnot,createRope,rangesFor,createSlices,smooth,FORM_END} from './KnotGeometry'
+import {layerPoses,LAYER_DURATION} from './KnotLayers'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
 export function mount(canvas,mode=2,onAvailable){
@@ -89,7 +90,8 @@ export function mount(canvas,mode=2,onAvailable){
   slices=values.map(s=>{
    const geometry=s.geometry||new T.BufferGeometry()
    if(!s.geometry){for(const [key,size] of [['position',3],['normal',3],['uv',2],['cutFace',1]])geometry.setAttribute(key,new T.BufferAttribute(s[key],size));if(s.index)geometry.setIndex(new T.BufferAttribute(s.index,1));geometry.computeBoundingSphere()}
-   const mesh=new T.Mesh(geometry,mat);mesh.visible=false;group.add(mesh);return {geometry,offset:s.offset,mesh}
+   geometry.computeBoundingBox();const pivot=geometry.boundingBox.getCenter(new T.Vector3())
+   const mesh=new T.Mesh(geometry,mat);mesh.visible=false;group.add(mesh);return {geometry,offset:s.offset,mesh,pivot}
   })
   schedule()
  }
@@ -136,16 +138,21 @@ export function mount(canvas,mode=2,onAvailable){
   if(wantLayers)requestSlices(true)
   else if(elapsed>1.8&&!reduced)requestSlices()
   const ease=reduced||first?1:1-Math.exp(-dt*7)
-  split=mix(split,wantLayers&&slices&&(reduced||scan>=1.014)?1:0,ease)
-  if(split<.004)split=0
-  if(split>.996)split=1
+  const splitTarget=wantLayers&&slices&&(reduced||scan>=1.014)?1:0
+  // A linear master clock and disjoint per-gap windows give nine distinct
+  // release events. Changing modes reverses from the exact current pose.
+  if(reduced)split=splitTarget
+  else{const step=timeline/LAYER_DURATION;split+=clamp(splitTarget-split,-step,step)}
   if(slices){
-   // Open individual gaps in order, then reverse the same sequence to rejoin.
-   // Cumulative gap distances ensure that adjacent slabs never intersect.
-   const offsets=[0],n=slices.length-1
-   for(let i=0;i<n;i++)offsets.push(offsets[i]+.105*smooth(.29*i/n,.71+.29*i/n,split))
-   const center=offsets.at(-1)*.5
-   for(let i=0;i<slices.length;i++){const s=slices[i];s.mesh.visible=!forming&&split>0;s.mesh.position.y=offsets[i]-center}
+   const poses=layerPoses(slices.length,split,phase,reduced)
+   for(let i=0;i<slices.length;i++){
+    const s=slices[i],p=poses[i],c=s.pivot,co=Math.cos(p.yaw),si=Math.sin(p.yaw)
+    s.mesh.visible=!forming&&split>0
+    // Rotate about this slab's own centre, strictly around the vertical axis.
+    // No tilt means adjacent horizontal cut planes cannot intersect.
+    s.mesh.rotation.set(0,p.yaw,0)
+    s.mesh.position.set(p.x+c.x-co*c.x-si*c.z,p.y,p.z+c.z+si*c.x-co*c.z)
+   }
   }
   mesh.visible=!forming&&split===0
   const showIntro=elapsed<INTRO_END
@@ -180,7 +187,7 @@ export function mount(canvas,mode=2,onAvailable){
   // The incoming arcs start apart in the wider framing, then camera eases back
   // to the original close-up with the exact original knot orientation.
   const settle=smooth(2.5,FORM_END,elapsed)
-  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*1.05)/rz
+  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*2.15)/rz
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
   group.position.y=.065*Math.sin(phase*2)*idle
   const renderStart=usingSoftware?performance.now():0
