@@ -15,7 +15,7 @@ function bracket(){
  const s=new T.Shape()
  s.moveTo(-1,-.7);s.lineTo(1,-.7);s.lineTo(1,-.34);s.lineTo(.46,.58);s.absarc(0,.35,.515,.46,Math.PI-.46,false);s.lineTo(-1,-.34);s.closePath()
  const h=new T.Path();h.absarc(0,.35,.26,0,Math.PI*2,true);s.holes.push(h)
- return new T.ExtrudeGeometry(s,{depth:.58,bevelThickness:.04,bevelSize:.04,bevelSegments:3,curveSegments:28}).translate(0,0,-.29)
+ return new T.ExtrudeGeometry(s,{depth:.58,bevelThickness:.04,bevelSize:.04,bevelSegments:5,curveSegments:48}).translate(0,0,-.29)
 }
 // Draw equally spaced section lines in model coordinates. Occlusion and
 // silhouettes come from the same indexed surface used for solid shading.
@@ -45,8 +45,9 @@ function gridSurface(){
  }
  return material
 }
-function wireSurface(mesh){
- const g=mesh.geometry.toNonIndexed()
+export function wireSurface(mesh){
+ const g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone()
+ mesh.userData.generatedWire=true
  const weights=new Uint8Array(g.attributes.position.count*3)
  for(let i=0;i<g.attributes.position.count;i++)weights[3*i+i%3]=1
  g.setAttribute('corner',new T.BufferAttribute(weights,3))
@@ -72,7 +73,7 @@ export function assemble(world,id,shape,webgl){
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:c===steel?.48:.07,roughness:.42,side:T.DoubleSide}))
  world.add(m);m.position.set(x,y,z);return m}
  const box=(x,y,z,w,h,d,c=steel)=>add(new RoundedBoxGeometry(w,h,d,2,.035),c,x,y,z)
- const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,28),c,x,y,z)
+ const cyl=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,48),c,x,y,z)
  if(id===6){
  let group=shape.clone(true)
  group.traverse(m=>{
@@ -91,8 +92,8 @@ export function assemble(world,id,shape,webgl){
  if(id===5){
  let g=new T.Shape();g.absarc(0,0,1.3,0,Math.PI*2)
  for(let j=0;j<9;j++){let h=new T.Path(),ang=j*Math.PI/4;h.absarc(j?Math.cos(ang)*1.01:0,j?Math.sin(ang)*1.01:0,j?.117:.475,0,Math.PI*2,true);g.holes.push(h)}
- let disc=add(new T.ExtrudeGeometry(g,{depth:.3,bevelSize:.035,bevelThickness:.035,bevelSegments:4,curveSegments:36}),steel);disc.rotation.x=-Math.PI/2;disc.position.y=-.35
- let hub=add(new T.LatheGeometry([[.48,-.01],[.68,-.01],[.71,.02],[.71,.08],[.70,.11],[.64,.16],[.62,.20],[.62,.58],[.61,.62],[.585,.643],[.55,.65],[.50,.65],[.48,.63],[.47,.60],[.47,.03],[.48,-.01]].map(v=>new T.Vector2(...v)),96),steel)
+ let disc=add(new T.ExtrudeGeometry(g,{depth:.3,bevelSize:.035,bevelThickness:.035,bevelSegments:5,curveSegments:48}),steel);disc.rotation.x=-Math.PI/2;disc.position.y=-.35
+ let hub=add(new T.LatheGeometry([[.48,-.01],[.68,-.01],[.71,.02],[.71,.08],[.70,.11],[.64,.16],[.62,.20],[.62,.58],[.61,.62],[.585,.643],[.55,.65],[.50,.65],[.48,.63],[.47,.60],[.47,.03],[.48,-.01]].map(v=>new T.Vector2(...v)),144),steel)
  let ribs=Array.from({length:8},(_,j)=>{let a=(j+.5)*Math.PI/4;let m=box(.76*Math.cos(a),.11,.76*Math.sin(a),.36,.28,.085);m.rotation.y=-a;return m})
  const parts=[disc,hub,...ribs],mode={value:0}
  if(webgl)for(const part of parts)part.material.onBeforeCompile=shader=>{

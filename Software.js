@@ -71,9 +71,8 @@ export function software(canvas){
     else for(let i=0;i+1<limit;i+=mesh.isLineSegments?2:1){const a=(idx?idx[i]:i)*stride,b=(idx?idx[i+1]:i+1)*stride,dx=v[b]-v[a],dy=v[b+1]-v[a+1],steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));if(!v[a+3]||!v[b+3])continue;for(let j=0;j<=steps;j++){const t=j/steps;point(v[a]+dx*t,v[a+1]+dy*t,v[a+2]+(v[b+2]-v[a+2])*t,v[a+4],v[a+5],v[a+6])}}
     continue
    }
-   // A strict fallback budget protects arbitrary uploaded files.
-   const step=Math.max(1,Math.ceil(limit/180000))*3
-   for(let i=0;i+2<limit;i+=step){
+   // Never skip individual triangles: this creates holes in otherwise valid solids.
+   for(let i=0;i+2<limit;i+=3){
     const a=(idx?idx[i]:i)*stride,b=(idx?idx[i+1]:i+1)*stride,c=(idx?idx[i+2]:i+2)*stride
     if(!v[a+3]||!v[b+3]||!v[c+3]||v[a+7]<0&&v[b+7]<0&&v[c+7]<0||v[a+8]<0&&v[b+8]<0&&v[c+8]<0)continue
     const ax=v[a],ay=v[a+1],bx=v[b],by=v[b+1],cx=v[c],cy=v[c+1]
@@ -84,13 +83,20 @@ export function software(canvas){
     if(minX>maxX||minY>maxY)continue
     const inv=1/area,wx1=dy2*inv,wy1=-dx2*inv,wx2=-dy1*inv,wy2=dx1*inv,za=v[a+2],zb=v[b+2]-za,zc=v[c+2]-za
     const fade=style===2?1-smooth(.3,1.8,Math.abs((v[b+9]-v[a+9])*wx1+(v[c+9]-v[a+9])*wx2)*205+Math.abs((v[b+9]-v[a+9])*wy1+(v[c+9]-v[a+9])*wy2)*205):0
+    const ga=mat.wireframe?Math.hypot(wx1+wx2,wy1+wy2):0,gb=mat.wireframe?Math.hypot(wx1,wy1):0,gc=mat.wireframe?Math.hypot(wx2,wy2):0
+    const wireFade=mat.wireframe?1-.78*smooth(.18,1.1,Math.max(ga,gb,gc)):0
     for(let y=minY;y<=maxY;y++){
      let u=(minX+.5-ax)*wx1+(y+.5-ay)*wy1,t=(minX+.5-ax)*wx2+(y+.5-ay)*wy2,pixel=y*w+minX
      for(let x=minX;x<=maxX;x++,pixel++,u+=wx1,t+=wx2){
       const s=1-u-t;if(s<0||u<0||t<0)continue
       const z=za+u*zb+t*zc;if(z>=depth[pixel])continue
       if(plane&&s*v[a+7]+u*v[b+7]+t*v[c+7]<0||plane2&&s*v[a+8]+u*v[b+8]+t*v[c+8]<0)continue
-      if(mat.wireframe&&Math.min(s,u,t)>.025)continue
+      if(mat.wireframe){
+       const dist=Math.min(s/Math.max(ga,1e-8),u/Math.max(gb,1e-8),t/Math.max(gc,1e-8))
+       const line=(1-smooth(.12,1.12,dist))*wireFade
+       const shade=(s*v[a+5]+u*v[b+5]+t*v[c+5])/255
+       blend(pixel,z,10+shade*28+line*78,24+shade*62+line*144,38+shade*80+line*153,opacity);continue
+      }
       let texture=1
       if(style===0)texture=.976+((x*17+y*31)%13)*.0035
       if(style===2&&fade>0)texture=1-.055*fade*(.5+.5*Math.cos((s*v[a+9]+u*v[b+9]+t*v[c+9])*205))
@@ -101,9 +107,10 @@ export function software(canvas){
   }
   // Silhouette antialiasing without outlining overlapping triangles.
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-   const i=y*w+x,k=i*4;if(pixels[k+3]!==255)continue
+   const i=y*w+x,k=i*4
    const a=depth[i-1]!==Infinity,b=depth[i+1]!==Infinity,c=depth[i-w]!==Infinity,d=depth[i+w]!==Infinity,hits=a+b+c+d
-   if(hits<4)pixels[k+3]=255-(4-hits)*20
+   if(depth[i]!==Infinity&&pixels[k+3]===255&&hits<4)pixels[k+3]=255-(4-hits)*27
+   else if(depth[i]===Infinity&&pixels[k+3]===0&&hits){const j=(a?i-1:b?i+1:c?i-w:i+w)*4;pixels[k]=pixels[j];pixels[k+1]=pixels[j+1];pixels[k+2]=pixels[j+2];pixels[k+3]=hits*27}
   }
   ctx.putImageData(image,0,0)
  }

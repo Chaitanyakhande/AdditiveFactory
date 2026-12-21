@@ -28,7 +28,7 @@ async function resize(file){
  return src
 }
 import {useRef} from 'react'
-import {decodePreview,parseModel,Viewer} from './Studio'
+import {decodePreview,parseModel,parseModelAsync,Viewer} from './Studio'
 import './gallery.css'
 const focal=p=>({objectPosition:(p.x??50)+'% '+(p.y??50)+'%'})
 const category=(p,site)=>p.page>=0?site['service'+(p.page+1)]:''
@@ -155,7 +155,7 @@ function ModelView({project}){
    }
    await Promise.all(Array.from({length:4},download))
    const data=await new Blob(chunks).arrayBuffer()
-   if(!signal.aborted)set(parseModel(data,'preview.'+project.format))
+   if(!signal.aborted)set(await parseModelAsync(data,'preview.'+project.format))
   }
   load().catch(()=>{if(!signal.aborted)set(false)})
   return()=>controller.abort()
@@ -225,3 +225,4 @@ export function Gallery({api,page,site}){
  </button>)}</div>
  {active&&<Details p={active} site={site} close={()=>open(null)}/>}</section>
 }
+

@@ -2,7 +2,7 @@ export function knotWorkerRenderer(canvas,onError){
  if(typeof Worker!=='function'||!canvas.transferControlToOffscreen)return null
  let worker
  try{
-  worker=new Worker('/knot-render-worker.js?v=1')
+  worker=new Worker('/knot-render-worker.js?v=2')
   const surface=canvas.transferControlToOffscreen()
   worker.postMessage({type:'init',canvas:surface},[surface])
  }catch{worker?.terminate();return null}

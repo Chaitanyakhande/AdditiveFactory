@@ -145,7 +145,7 @@ export function mount(canvas,mode=2,onAvailable){
   const real=last?(now-last)/1000:0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
   if(last&&!reduced){
    slow=(usingSoftware?softwareCost>48:real>.026)?slow+1:Math.max(0,slow-1)
-   if(slow>=12&&quality>(usingSoftware?.78:.62)){quality=Math.max(usingSoftware?.78:.62,quality*(usingSoftware?.92:.84));slow=0;good=0;fit()}
+   if(slow>=12&&quality>(usingSoftware?.90:.82)){quality=Math.max(usingSoftware?.90:.82,quality*(usingSoftware?.92:.84));slow=0;good=0;fit()}
    if(usingSoftware?softwareCost<29:real<.019){if(++good>(usingSoftware?360:compact?120:180)&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
   }
   last=now
@@ -229,7 +229,7 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(520000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?900000:1200000)/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(Math.max(1.35,devicePixelRatio),1.8,Math.sqrt(950000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?1250000:1800000)/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   const surface=usingSoftware?softwareCanvas:canvas

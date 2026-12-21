@@ -18,11 +18,17 @@ export function studioGPU(){
   return shared
  }catch{unavailable=true;return null}
 }
-export function workerClient(onFrame,onError){
+export function workerClient(onFrame,onError,dedicated=false){
  if(typeof Worker!=='function'||typeof OffscreenCanvas==='undefined')return null
  try{
+  if(dedicated){
+   const instance=new Worker('/studio-worker.js?v=3'),key=++next
+   instance.onmessage=({data:d})=>d.error?onError(d.error):onFrame(d.bitmap,d.serial)
+   instance.onerror=()=>onError('3D worker unavailable')
+   return {request(data){instance.postMessage({...data,key})},dispose(){instance.terminate()}}
+  }
   if(!worker){
-   worker=new Worker('/studio-worker.js?v=1')
+   worker=new Worker('/studio-worker.js?v=3')
    worker.onmessage=({data})=>{const cb=callbacks.get(data.key);if(!cb){data.bitmap?.close();return}data.error?cb.onError(data.error):cb.onFrame(data.bitmap,data.serial)}
    worker.onerror=()=>{for(const cb of callbacks.values())cb.onError('3D worker unavailable');callbacks.clear();worker?.terminate();worker=null}
   }
