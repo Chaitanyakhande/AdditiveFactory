@@ -36,6 +36,7 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  current.current=value;currentWire.current=wire;playingRef.current=playing
  useEffect(()=>{
  const canvas=ref.current;if(!canvas)return
+ setRenderState('loading')
  let surface
  try{surface=canvas.getContext('2d',{alpha:true})}catch{}
  if(!surface){setRenderState(id===6?'error':'video');return}
@@ -76,7 +77,7 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
   client=workerClient((bitmap,number)=>{
    clearTimeout(watchdog);inflight=false
    if(disposed){bitmap.close();return}
-   if(visible&&number===serial){surface.clearRect(0,0,canvas.width,canvas.height);surface.drawImage(bitmap,0,0,canvas.width,canvas.height);setReady('worker')}
+   if(visible&&number===serial){if(canvas.width!==bitmap.width||canvas.height!==bitmap.height){canvas.width=bitmap.width;canvas.height=bitmap.height}surface.clearRect(0,0,canvas.width,canvas.height);surface.drawImage(bitmap,0,0,canvas.width,canvas.height);setReady('worker')}
    bitmap.close()
    const cost=performance.now()-lastSent
    if(cost>68&&quality>.65)quality=Math.max(.65,quality*.94)
@@ -113,7 +114,6 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
    }catch{gpu=null;enableWorker();schedule()}
   }else if(client){
    // Send at most one frame at a time, coalescing pointer moves and timeline ticks.
-   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
    inflight=true;lastSent=performance.now();serial++
    client.request({type:'render',id,value:desired,wire:view,width,height,aspect:cam.aspect,fov:cam.fov,position:cam.position.toArray(),quaternion:cam.quaternion.toArray(),serial,shape:customShape})
    customShape=null;watchdog=setTimeout(()=>{inflight=false;fallbackVideo()},5000)
@@ -150,7 +150,7 @@ export function Viewer({id,value,shape,fallback,driver,wire=false,scan=false,onR
  useEffect(()=>update.current?.(value),[value])
  useEffect(()=>{if(!playing)video.current?.pause();update.current?.(current.current)},[playing])
  const fallbackMode=renderState==='video'||renderState==='error'
- return <div className={id===3?'viewport managedViewport buildingViewport':'viewport managedViewport'}><div className="studioSurface"><canvas ref={ref} tabIndex={fallbackMode?-1:0} aria-label="Interactive 3D model. Drag or use arrow keys to rotate; pinch or plus and minus to zoom." style={{visibility:fallbackMode?'hidden':'visible'}}/>{renderState==='loading'&&<div className="studioLoading" aria-hidden="true"/>}{renderState==='video'&&(id===5?<img className="studioFallback" src={'/studio/material-'+value+'.webp'} alt="Rendered material sample"/>:<video ref={video} className="studioFallback" src={'/studio/process-'+id+'.mp4'} muted playsInline preload="metadata" aria-label="Pre-rendered 3D process demonstration" onLoadedMetadata={()=>update.current?.(current.current)}/>)}{renderState==='error'&&<div className="studioLoading">Preview is unavailable on this device. Your file is still attached.</div>}</div><div className="studioToolbar"><span>{fallbackMode?'Rendered preview':<><span className="desktopOrbitHint">Drag to turn · Ctrl + scroll to zoom</span><span className="mobileOrbitHint">Drag to rotate · Pinch to zoom</span></>}</span>{!fallbackMode&&<button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button>}</div></div>
+ return <div className={id===3?'viewport managedViewport buildingViewport':'viewport managedViewport'}><div className="studioSurface"><canvas ref={ref} tabIndex={fallbackMode?-1:0} aria-label="Interactive 3D model. Drag or use arrow keys to rotate; pinch or plus and minus to zoom." style={{visibility:fallbackMode?'hidden':'visible'}}/>{renderState==='loading'&&(id===6?<div className="studioLoading" aria-hidden="true"/>:<img className="studioFallback" src={id===5?'/studio/material-'+value+'.webp':'/studio/process-'+id+'.webp'} alt="" aria-hidden="true"/>)}{renderState==='video'&&(id===5?<img className="studioFallback" src={'/studio/material-'+value+'.webp'} alt="Rendered material sample"/>:<video ref={video} className="studioFallback" src={'/studio/process-'+id+'.mp4'} muted playsInline poster={'/studio/process-'+id+'.webp'} preload="metadata" aria-label="Pre-rendered 3D process demonstration" onLoadedMetadata={()=>update.current?.(current.current)}/>)}{renderState==='error'&&<div className="studioLoading">Preview is unavailable on this device. Your file is still attached.</div>}</div><div className="studioToolbar"><span>{fallbackMode?'Rendered preview':<><span className="desktopOrbitHint">Drag to turn · Ctrl + scroll to zoom</span><span className="mobileOrbitHint">Drag to rotate · Pinch to zoom</span></>}</span>{!fallbackMode&&<button type="button" onClick={()=>reset.current?.()}>Reset view ↺</button>}</div></div>
 }
 export function Materials({select}){
  const [idx,set]=useState(0),m=materials[idx],el=useRef()
