@@ -27,7 +27,7 @@ async function resize(file){
  if(src.length>1800000)throw Error('Please try a smaller photo.')
  return src
 }
-import {useRef} from 'react'
+import {useRef,useLayoutEffect} from 'react'
 import {decodePreview,parseModel,parseModelAsync,Viewer} from './Studio'
 import './gallery.css'
 const focal=p=>({objectPosition:(p.x??50)+'% '+(p.y??50)+'%'})
@@ -165,13 +165,76 @@ function ModelView({project}){
  return <div className="scanModel"><Viewer id={6} value={0} shape={model.obj} wire={wire} onRenderer={renderer} scan/>
  <div className="viewModes" role="group" aria-label="Model display">{modes.map(([mode,label])=><button key={label} aria-pressed={wire===mode} onClick={()=>toggle(mode)}>{label}</button>)}</div><span className="modeHint">{wire===false?'Solid shows the outside of the part.':wire==='grid'?'Grid lines help you follow the curves.':'Mesh shows the triangles that form the preview.'}</span></div>
 }
-function Details({p,site,close}){
+// A one-shot, image-derived dot reconstruction. It never runs in the wall itself.
+function Reconstruction({src,alt,onTouchStart,onTouchEnd}){
+ const picture=useRef(),canvas=useRef()
+ useLayoutEffect(()=>{
+  const img=picture.current,layer=canvas.current
+  if(!img||!layer||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  let frame=0,stopped=false,started=false
+  const finish=()=>{layer.style.opacity='0';img.style.opacity='1'}
+  function start(){
+   if(stopped||started||!img.naturalWidth)return
+   started=true
+   const w=img.clientWidth,h=img.clientHeight
+   if(w<1||h<1)return
+   // Sample actual image colours at a deliberately modest resolution.
+   const spacing=w<420?6:8,cols=Math.ceil(w/spacing),rows=Math.ceil(h/spacing)
+   const raster=document.createElement('canvas');raster.width=cols;raster.height=rows
+   const sample=raster.getContext('2d',{willReadFrequently:true}),ctx=layer.getContext('2d')
+   if(!sample||!ctx)return
+   const scale=Math.min(cols/img.naturalWidth,rows/img.naturalHeight)
+   const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale
+   let pixels
+   try{sample.drawImage(img,(cols-iw)/2,(rows-ih)/2,iw,ih);pixels=sample.getImageData(0,0,cols,rows).data}
+   catch{return} // Cross-origin CMS photographs stay fully visible.
+   const dpr=Math.min(devicePixelRatio||1,1.5)
+   layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.scale(dpr,dpr)
+   const dots=[]
+   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const k=(y*cols+x)*4;if(pixels[k+3]<40)continue
+    const n=((x*73+y*137)%97)/97
+    dots.push({x:(x+.5)*w/cols,y:(y+.5)*h/rows,at:.52*x/cols+.2*y/rows+.18*n,color:'rgb('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+')'})
+   }
+   img.style.opacity='0';layer.style.opacity='1'
+   const t0=performance.now()
+   function draw(now){
+    if(stopped)return
+    const t=Math.min(1,(now-t0)/850)
+    ctx.clearRect(0,0,w,h)
+    for(const d of dots){
+     const f=Math.max(0,Math.min(1,(t-d.at)*4.7));if(!f)continue
+     ctx.globalAlpha=f;ctx.fillStyle=d.color
+     const r=spacing*(.14+.45*f)
+     ctx.fillRect(d.x-r,d.y-r,r*2,r*2)
+    }
+    const blend=Math.max(0,(t-.70)/.30)
+    img.style.opacity=String(blend);layer.style.opacity=String(1-blend)
+    if(t<1)frame=requestAnimationFrame(draw);else finish()
+   }
+   frame=requestAnimationFrame(draw)
+  }
+  if(img.complete)start();else img.addEventListener('load',start,{once:true})
+  return()=>{stopped=true;cancelAnimationFrame(frame);img.removeEventListener('load',start);finish()}
+ },[src])
+ return <div className="reconstruction" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+  <img ref={picture} src={src} alt={alt}/><canvas ref={canvas} aria-hidden="true"/>
+ </div>
+}
+function Details({p,site,close,origin}){
  const ref=useRef(),start=useRef(),[index,show]=useState(0)
  const photos=[p.src,...(p.angles||[])]
  const step=n=>show(i=>(i+n+photos.length)%photos.length)
  useEffect(()=>{
   const dialog=ref.current
   dialog.showModal()
+  if(origin&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const box=dialog.getBoundingClientRect()
+   if(box.width&&box.height){
+    dialog.style.transformOrigin='center'
+    dialog.animate([{opacity:0.65,transform:'translate('+((origin.left+origin.width/2)-(box.left+box.width/2))+'px,'+((origin.top+origin.height/2)-(box.top+box.height/2))+'px) scale('+Math.max(.45,Math.min(.9,origin.width/box.width))+')'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.7,.2,1)'})
+   }
+  }
   return()=>dialog.close()
  },[])
  function quote(){
@@ -184,7 +247,7 @@ function Details({p,site,close}){
  return <dialog className="workDetail" ref={ref} aria-label={name(p)} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} onKeyDown={e=>{if(index>=0&&e.key==='ArrowRight')step(1);if(index>=0&&e.key==='ArrowLeft')step(-1)}}>
  <div className="detailGrid"><button className="dismiss" aria-label="Close project" onClick={close}>×</button>
  <div className="projectStage">
- {index<0?(p.illustrative?<Viewer id={p.scene} value={p.value}/>:<ModelView project={p}/>):<img key={index} src={photos[index]} alt={index?name(p)+' · view '+(index+1):p.alt} onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>45)step(dx<0?1:-1)}}/>}
+ {index<0?(p.illustrative?<Viewer id={p.scene} value={p.value}/>:<ModelView project={p}/>):<Reconstruction key={index} src={photos[index]} alt={index?name(p)+' · view '+(index+1):p.alt} onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>45)step(dx<0?1:-1)}}/>}
  <div className="angles">{photos.map((src,i)=><button key={i} aria-label={'Photo '+(i+1)} aria-pressed={index===i} onClick={()=>show(i)}><img src={src} alt=""/></button>)}{(p.illustrative||!!p.parts?.length)&&<button aria-pressed={index===-1} onClick={()=>show(-1)}>3D view</button>}</div>
  </div>
  <div className="specs"><small>{p.illustrative?'ILLUSTRATIVE PROJECT · '+category(p,site):category(p,site)||'PROJECT GALLERY'}</small><h2>{name(p)}</h2><p>{p.description}</p>
@@ -207,8 +270,9 @@ export function Gallery({api,page,site}){
  const full=/^\/gallery\/?$/.test(location.pathname)
  const [items,set]=useState(()=>Date.now()<expires?recent:undefined),[filter,select]=useState(null),[active,open]=useState()
  const root=useRef()
- const [orbit,setOrbit]=useState(false),[position,setPosition]=useState(0)
- const swipe=useRef(null)
+ const [material,setMaterial]=useState(''),[industry,setIndustry]=useState('')
+ const origin=useRef(null)
+ function openProject(p,e){origin.current=e.currentTarget.getBoundingClientRect();open(p)}
  useEffect(()=>{
   if(items)return
   let active=true
@@ -224,21 +288,30 @@ export function Gallery({api,page,site}){
  if(!items?.length)return full?<section><h1>Our work</h1><p>{items===false?'Gallery unavailable. Please reload.':items?'New projects coming soon.':'Loading projects…'}</p></section>:null
  const pool=full?items:page<0?items.filter(featured):items.filter(x=>x.page===page)
  if(!pool.length)return null
- const list=pool.filter(p=>filter===null||p.page===filter).slice(0,full?24:6)
+ const materials=[...new Set(pool.map(p=>p.material).filter(Boolean))]
+ const industries=[...new Set(pool.map(p=>p.industry).filter(Boolean))]
+ const list=pool.filter(p=>(filter===null||p.page===filter)&&(!material||p.material===material)&&(!industry||p.industry===industry)).slice(0,full?Infinity:6)
  const Title=full?'h1':'h2'
- return <section ref={root} className="portfolio" id="gallery">
- <small>PROJECT GALLERY</small><div className="workTitle"><Title>{full?'Our work':'Built at Additive Factory'}<em>.</em></Title>
+ const hasExamples=pool.some(p=>p.illustrative)
+ return <section ref={root} className="portfolio engineeringPortfolio" id="gallery">
+ <div className="workTitle"><div><small>PROJECT GALLERY</small><Title>{full?'Our work':'Built at Additive Factory'}<em>.</em></Title></div>
  {!full&&<a href="/gallery/">View all projects ↗</a>}</div>
- {page<0&&pool.some(p=>p.page>=0)&&<div className="workFilters">{[null,...new Set(pool.map(p=>p.page))].map(i=><button key={String(i)} aria-pressed={filter===i} onClick={()=>{select(i);setPosition(0)}}>{i===null?'All':i===-1?'General':site['service'+(i+1)]}</button>)}</div>}
- <p>Open a project to view its details and available 3D models. Entries marked Example are illustrative renders for this preview, not completed client projects.</p>
- {list.length>1&&<div className="galleryViewSwitch" role="group" aria-label="Gallery layout"><button aria-pressed={!orbit} onClick={()=>setOrbit(false)}>Grid</button><button aria-pressed={orbit} onClick={()=>{setPosition(0);setOrbit(true)}}>3D gallery</button></div>}
- {orbit&&list.length>1?<div className="orbitGallery" onPointerDown={e=>{swipe.current=e.clientX}} onPointerUp={e=>{if(swipe.current!==null&&Math.abs(e.clientX-swipe.current)>45){setPosition(v=>(v+(e.clientX<swipe.current?1:-1)+list.length)%list.length)}swipe.current=null}} onPointerCancel={()=>swipe.current=null}>
- <div className="orbitStage">{list.map((p,i)=>{let delta=(i-position%list.length+list.length)%list.length;if(delta>list.length/2)delta-=list.length;return <button key={i} className="orbitCard tile" style={{'--offset':delta,'--distance':Math.abs(delta),zIndex:10-Math.abs(delta)}} hidden={Math.abs(delta)>2} tabIndex={delta===0?0:-1} aria-label={delta===0?'Open '+name(p):'Focus '+name(p)} onClick={()=>delta===0?open(p):setPosition(i)}><img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/><span className="tileText"><span>{p.illustrative?'Example · ':''}{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span></button>})}</div>
- <div className="orbitControls"><button aria-label="Previous project" onClick={()=>setPosition(v=>(v-1+list.length)%list.length)}>←</button><span aria-live="polite">{position%list.length+1} / {list.length}</span><button aria-label="Next project" onClick={()=>setPosition(v=>(v+1)%list.length)}>→</button><button onClick={()=>open(list[position%list.length])}>View project ↗</button></div></div>:<div className="mosaic" key={String(filter)}>{list.map((p,i)=><button key={i} className="tile" style={{'--delay':(i%6)*60+'ms'}} onClick={()=>open(p)}>
- <img src={p.src} alt={p.alt} style={focal(p)} loading="lazy"/>
- <span className="tileIndex">{String(i+1).padStart(2,'0')}{p.illustrative?' / SAMPLE':p.parts?.length?' / 3D':''}</span>
- <span className="tileText"><span>{p.illustrative?'Example · ':''}{p.technology||category(p,site)}</span><strong>{name(p)}</strong></span><span className="launch" aria-hidden="true">↗</span>
- </button>)}</div>}
- {active&&<Details p={active} site={site} close={()=>open(null)}/>}</section>
+ <p className="wallIntro">Explore components, materials and manufacturing processes.</p>
+ <div className="wallToolbar">
+ {page<0&&pool.some(p=>p.page>=0)&&<div className="workFilters" role="group" aria-label="Manufacturing process">{[null,...new Set(pool.map(p=>p.page))].map(i=><button key={String(i)} aria-pressed={filter===i} onClick={()=>select(i)}>{i===null?'All':i===-1?'General':site['service'+(i+1)]}</button>)}</div>}
+ {full&&<div className="wallSelects">{materials.length>0&&<label><span className="wallSr">Material</span><select aria-label="Material" value={material} onChange={e=>setMaterial(e.target.value)}><option value="">All materials</option>{materials.map(m=><option key={m}>{m}</option>)}</select></label>}{industries.length>0&&<label><span className="wallSr">Industry</span><select aria-label="Industry" value={industry} onChange={e=>setIndustry(e.target.value)}><option value="">All industries</option>{industries.map(m=><option key={m}>{m}</option>)}</select></label>}</div>}
+ </div>
+ {hasExamples&&<p className="wallNotice">Examples are illustrative renders, not completed client projects.</p>}
+ <div className="wallCount" role="status">{list.length} {list.length===1?'project':'projects'}</div>
+ <div className="engineeringWall">{list.map((p,i)=><button key={p.src+'-'+name(p)+'-'+i} className="engineeringTile" onClick={e=>openProject(p,e)}>
+ <span className={'engineeringVisual'+(p.illustrative?' illustrativeVisual':'')}>
+ <img src={p.src} alt={p.alt} style={focal(p)} loading={i<3?'eager':'lazy'} decoding="async"/>
+ {p.illustrative&&<span className="exampleLabel">Example</span>}
+ <span className="wallCorner" aria-hidden="true"/>
+ {(p.illustrative||p.parts?.length>0)&&<span className="wallModel">3D view available</span>}
+ </span>
+ <span className="engineeringCaption"><span><span className="engineeringProcess">{p.technology||category(p,site)||'Project'}</span><strong>{name(p)}</strong>{p.material&&<span className="engineeringMaterial">{p.material}</span>}</span><span className="engineeringArrow" aria-hidden="true">↗</span></span>
+ </button>)}</div>
+ {!list.length&&<div className="wallEmpty"><p>No projects match these filters.</p><button onClick={()=>{select(null);setMaterial('');setIndustry('')}}>Clear filters</button></div>}
+ {active&&<Details p={active} site={site} origin={origin.current} close={()=>open(null)}/>}</section>
 }
-
