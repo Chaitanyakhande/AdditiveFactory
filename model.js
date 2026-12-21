@@ -38,12 +38,14 @@ export function mount(canvas,mode=2,onAvailable){
  const addAO=geo=>{if(!geo.attributes.knotAO)geo.setAttribute('knotAO',new T.BufferAttribute(bakeKnotOcclusion(geo)??new Float32Array(geo.attributes.position.count).fill(1),1));return geo}
  const markSurface=geo=>{geo.setAttribute('cutFace',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));return addAO(geo)}
  markSurface(g)
- const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:SCAN_START},layer:{value:0},edgeGlow:{value:0},flowPhase:{value:0},flowAmount:{value:0},cadScan:{value:0}},vertexShader:`
+ const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:SCAN_START},layer:{value:0},edgeGlow:{value:0},flowPhase:{value:0},flowAmount:{value:0},cadScan:{value:0},disperse:{value:0}},vertexShader:`
  attribute float cutFace,knotAO; varying float Cut,AO; varying vec3 N,P,V; varying vec2 U;
  void main(){Cut=cutFace;AO=knotAO;U=uv;P=position;N=normalize(normalMatrix*normal);vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;gl_Position=projectionMatrix*v;}
  `,fragmentShader:`
- varying float Cut,AO; varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow,flowPhase,flowAmount,cadScan;
+ varying float Cut,AO; varying vec3 N,P,V;varying vec2 U; uniform float cad,scan,layer,edgeGlow,flowPhase,flowAmount,cadScan,disperse;
  void main(){
+ // Only the experimental scroll transition uses this progressive tube-path dissolve.
+ if(disperse>0.){float grain=fract(sin(dot(floor(U*vec2(480.,96.)),vec2(127.1,311.7)))*43758.5453);if(U.x+(grain-.5)*.085<disperse*1.085-.0425)discard;}
  vec3 n=normalize(N),view=normalize(V);
  // Match the desktop studio lighting rather than the previous flat fill.
  float wave=6.2831853*(U.x-flowPhase);
@@ -104,6 +106,7 @@ export function mount(canvas,mode=2,onAvailable){
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
  }`})
  const mesh=new T.Mesh(g,mat);group.add(mesh)
+ const particlePose={matrix:new T.Matrix4(),settled:false,mode};canvas.afKnotPose=particlePose
  const ropes=rangesFor(g).map(arc=>{const r=createRope(g,arc),m=new T.Mesh(markSurface(r.geometry),mat);m.frustumCulled=false;group.add(m);return {...r,mesh:m}})
  let slices=null,split=0,sliceWorker=null,sliceFailed=false
  function installSlices(values){
@@ -211,6 +214,9 @@ export function mount(canvas,mode=2,onAvailable){
   cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*2.15)/rz
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
   group.position.y=.065*Math.sin(phase*2)*idle
+  mat.uniforms.disperse.value=Number(canvas.dataset.particleRelease||0)
+  group.updateMatrixWorld(true);cam.updateMatrixWorld(true)
+  particlePose.matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).multiply(group.matrixWorld);particlePose.settled=!forming&&split===0;particlePose.mode=chosen
   const renderStart=usingSoftware?performance.now():0
   try{renderer.render(scene,cam);if(usingSoftware)softwareCost=softwareCost*.85+(renderer.cost??(performance.now()-renderStart))*.15}catch{
    let recovered=false
@@ -283,5 +289,5 @@ export function mount(canvas,mode=2,onAvailable){
   canvas.dataset.renderer='webgl';lost=false;quality=1;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()
  }
  canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
- return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
+ return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;delete canvas.afKnotPose;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
 }

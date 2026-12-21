@@ -1,0 +1,9 @@
+/* A single transparent viewport overlay, never intercepting page interactions. */
+.particleMorphHost{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden;contain:strict}
+.particleMorphHost .particleSurface{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;pointer-events:none;visibility:hidden}
+.hero .heroModel,.hero .knotSoftware{opacity:var(--particle-mesh-opacity,1)}
+.hero .knotHero::before{opacity:var(--particle-knot-opacity,1)}
+#services>h2{opacity:var(--particle-heading-opacity,1)}
+#services .explorerChoices{opacity:var(--particle-ui-opacity,1)}
+#services:focus-within>h2,#services:focus-within .explorerChoices{opacity:1}
+@media(prefers-reduced-motion:reduce){.particleMorphHost{display:none}.hero .heroModel,.hero .knotSoftware,.hero .knotHero::before,#services>h2,#services .explorerChoices{opacity:1!important}}
