@@ -17,15 +17,16 @@ export function knotSoftware(canvas){
  function ambient(g,p,n,uv){
   if(occlusion.has(g))return occlusion.get(g)
   const count=p.length/3
-  if(count!==193*33||!g.index)return null
-  const centers=new Float32Array(192*3)
-  for(let i=0;i<192;i++)for(let j=0;j<32;j++)for(let k=0;k<3;k++)centers[i*3+k]+=p[(i*33+j)*3+k]/32
+  const segments=g.parameters?.tubularSegments,radial=g.parameters?.radialSegments
+  if(!segments||!radial||count!==(segments+1)*(radial+1)||!g.index)return null
+  const centers=new Float32Array(segments*3)
+  for(let i=0;i<segments;i++)for(let j=0;j<radial;j++)for(let k=0;k<3;k++)centers[i*3+k]+=p[(i*(radial+1)+j)*3+k]/radial
   const values=new Float32Array(count)
   for(let i=0;i<count;i++){
    const j=i*3,u=uv[i*2],x=p[j],y=p[j+1],z=p[j+2]
    let shadow=0
-   for(let k=0;k<192;k+=2){
-    const d=Math.abs(k/192-u);if(Math.min(d,1-d)<.095)continue
+   for(let k=0;k<segments;k+=Math.max(2,Math.round(segments/96))){
+    const d=Math.abs(k/segments-u);if(Math.min(d,1-d)<.095)continue
     const a=centers[k*3]-x,b=centers[k*3+1]-y,c=centers[k*3+2]-z,ds=a*a+b*b+c*c
     if(ds>1.65)continue
     const dist=Math.sqrt(ds),facing=Math.max(0,(a*n[j]+b*n[j+1]+c*n[j+2])/Math.max(.01,dist))
@@ -112,8 +113,8 @@ export function knotSoftware(canvas){
     const uWidth=Math.max(.001,uh),vWidth=Math.max(.001,vh)
     const uFade=1-smooth(.48,1.05,uh),vFade=1-smooth(.48,1.05,vh)
     const hp1=v[bi+5]-v[ai+5],hp2=v[ci+5]-v[ai+5]
-    const textureWidth=(Math.abs(hp1*wx1+hp2*wx2)+Math.abs(hp1*wy1+hp2*wy2))*38
-    const textureFade=1-smooth(.30,.90,textureWidth)
+    const textureWidth=(Math.abs(hp1*wx1+hp2*wx2)+Math.abs(hp1*wy1+hp2*wy2))*34
+    const textureFade=1-smooth(.22,.67,textureWidth)
     const za=v[ai+2],zb=v[bi+2]-za,zc=v[ci+2]-za
     for(let yy=minY;yy<=maxY;yy++){
      let wb=(minX+.5-ax)*wx1+(yy+.5-ay)*wy1,wc=(minX+.5-ax)*wx2+(yy+.5-ay)*wy2
@@ -125,7 +126,7 @@ export function knotSoftware(canvas){
       depth[pixel]=z
       const u=v[ai+3]+wb*du1+wc*du2
       let amount=fullMetal?1:fullCad?0:0,distance=2
-      if(!fullMetal&&!fullCad||glow>.001){const tube=fract(u-.015625),path=tube<.359375?tube/.359375:(tube-.359375)/.640625;distance=path-scan;amount=1-smooth(-.009,.009,distance)}
+      if(!fullMetal&&!fullCad||glow>.001){distance=clamp(u)-scan;amount=1-smooth(-.009,.009,distance)}
       let r=0,gg=0,b=0
       if(amount<.999){
        const vv=v[ai+4]+wb*dv1+wc*dv2
@@ -137,9 +138,10 @@ export function knotSoftware(canvas){
        b=(wa*v[ai+11]+wb*v[bi+11]+wc*v[ci+11]+grid*.66)*q
       }
       if(amount>.001){
-       const hVal=(v[ai+5]+wb*hp1+wc*hp2)*38
-       const texture=(1-smooth(.1,.28+textureWidth*.35,Math.abs(fract(hVal)-.5)))*textureFade*(.065+.035*layer)
-       const ridge=(1-smooth(.02,.23+textureWidth*.4,Math.abs(fract(hVal+.22)-.5)))*textureFade*.024
+       const hVal=(v[ai+5]+wb*hp1+wc*hp2)*34
+       const groove=1-2*Math.abs(fract(hVal)-.5)
+       const texture=groove*groove*(3-2*groove)*textureFade*(.039+.027*layer)
+       const ridge=0
        r+=(wa*v[ai+6]+wb*v[bi+6]+wc*v[ci+6]-texture+ridge)*amount
        gg+=(wa*v[ai+7]+wb*v[bi+7]+wc*v[ci+7]-texture+ridge)*amount
        b+=(wa*v[ai+8]+wb*v[bi+8]+wc*v[ci+8]-texture+ridge)*amount
@@ -152,9 +154,14 @@ export function knotSoftware(canvas){
   })
   // Edge-only coverage filtering; never blur the grid or surface texture.
   for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){
-   const i=yy*w+xx;if(depth[i]===Infinity)continue
-   const missing=(depth[i-1]===Infinity)+(depth[i+1]===Infinity)+(depth[i-w]===Infinity)+(depth[i+w]===Infinity)
-   if(missing)pixels[i*4+3]=255-missing*34
+   const i=yy*w+xx
+   const a=depth[i-1]!==Infinity,b=depth[i+1]!==Infinity,c=depth[i-w]!==Infinity,d=depth[i+w]!==Infinity
+   const hits=a+b+c+d
+   if(depth[i]!==Infinity){if(hits<4)pixels[i*4+3]=255-(4-hits)*29}
+   else if(hits){
+    const j=(a?i-1:b?i+1:c?i-w:i+w)*4,k=i*4
+    pixels[k]=pixels[j];pixels[k+1]=pixels[j+1];pixels[k+2]=pixels[j+2];pixels[k+3]=hits*29
+   }
   }
   ctx.putImageData(image,0,0)
  }

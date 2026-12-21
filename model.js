@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {knotSoftware} from './KnotSoftware'
-import {createKnot,createRope,arcRanges,createSlices,smooth,FORM_END} from './KnotGeometry'
+import {createKnot,createRope,rangesFor,createSlices,smooth,FORM_END} from './KnotGeometry'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
 export function mount(canvas,mode=2,onAvailable){
@@ -25,7 +25,7 @@ export function mount(canvas,mode=2,onAvailable){
  onAvailable?.(true)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
  cam.position.z=11.2
- const g=createKnot(),group=new T.Group();scene.add(group)
+ const g=usingSoftware?createKnot(256,64):createKnot(),group=new T.Group();scene.add(group)
  const markSurface=geo=>{geo.setAttribute('cutFace',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));return geo}
  markSurface(g)
  const mat=new T.ShaderMaterial({uniforms:{cad:{value:1},scan:{value:SCAN_START},layer:{value:0},edgeGlow:{value:0},flowPhase:{value:0},flowAmount:{value:0},cadScan:{value:0}},vertexShader:`
@@ -45,12 +45,12 @@ export function mount(canvas,mode=2,onAvailable){
  float spec=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),22.);
  float soft=pow(max(0.,dot(n,normalize(vec3(.68,.08,.8)))),10.);
  // Anti-aliased deposited layer ridges, retained at mobile resolution.
- float h=P.y*38.;
+ float h=P.y*34.;
  float fw=max(fwidth(h),.001);
- float lines=(1.-smoothstep(.10,.28+fw*.35,abs(fract(h)-.5)))*(1.-smoothstep(.30,.90,fw));
+ float lines=(.5-.5*cos(6.2831853*h))*(1.-smoothstep(.22,.67,fw));
  float brush=sin(6.2831853*(U.x*96.+sin(U.y*6.2831853)*.18))*(1.-smoothstep(.18,.65,fwidth(U.x*96.)));
  vec3 metal=mix(vec3(.075,.13,.18),vec3(.69,.76,.81),clamp(broad,0.,1.))+vec3(.18,.20,.22)*spec+vec3(.07,.09,.11)*soft+rim*.07;
- metal-=lines*(.038+.035*layer);metal+=brush*.006;
+ metal-=lines*(.036+.027*layer);metal+=brush*.006;
  // Independently filtered grid axes prevent moire on oblique mobile views.
  vec2 gridUV=U*vec2(72.,14.);vec2 w=max(fwidth(gridUV),vec2(.001));
  vec2 grid=abs(fract(gridUV+.5)-.5)/w;
@@ -63,10 +63,9 @@ export function mount(canvas,mode=2,onAvailable){
  // A restrained inspection pulse travels around the CAD surface.
  float probe=abs(fract(U.x-flowPhase+.5)-.5);
  blue+=cadScan*vec3(.025,.14,.18)*exp(-24.*probe)*(.4+.6*gridLine);
- // The UV longitudinal axis follows the actual 3D tube; divide it at
- // the two strand seams so both print fronts run around their own path.
- float tube=fract(U.x-.015625);
- float path=tube<.359375?tube/.359375:(tube-.359375)/.640625;
+ // One unwrapped longitudinal coordinate spans the entire closed knot.
+ // Its endpoints share the same physical seam, so only one front moves.
+ float path=clamp(U.x,0.,1.);
  float d=path-scan;
  float metalAmount=(1.-cad)+cad*(1.-smoothstep(-.009,.009,d));
  // Satin reflections orbit the finished knot without changing its geometry.
@@ -83,13 +82,13 @@ export function mount(canvas,mode=2,onAvailable){
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
  }`})
  const mesh=new T.Mesh(g,mat);group.add(mesh)
- const ropes=arcRanges.map(arc=>{const r=createRope(g,arc),m=new T.Mesh(markSurface(r.geometry),mat);m.frustumCulled=false;group.add(m);return {...r,mesh:m}})
+ const ropes=rangesFor(g).map(arc=>{const r=createRope(g,arc),m=new T.Mesh(markSurface(r.geometry),mat);m.frustumCulled=false;group.add(m);return {...r,mesh:m}})
  let slices=null,split=0,sliceWorker=null,sliceFailed=false
  function installSlices(values){
   if(disposed||slices)return
   slices=values.map(s=>{
    const geometry=s.geometry||new T.BufferGeometry()
-   if(!s.geometry){for(const [key,size] of [['position',3],['normal',3],['uv',2],['cutFace',1]])geometry.setAttribute(key,new T.BufferAttribute(s[key],size));geometry.computeBoundingSphere()}
+   if(!s.geometry){for(const [key,size] of [['position',3],['normal',3],['uv',2],['cutFace',1]])geometry.setAttribute(key,new T.BufferAttribute(s[key],size));if(s.index)geometry.setIndex(new T.BufferAttribute(s.index,1));geometry.computeBoundingSphere()}
    const mesh=new T.Mesh(geometry,mat);mesh.visible=false;group.add(mesh);return {geometry,offset:s.offset,mesh}
   })
   schedule()
@@ -98,11 +97,11 @@ export function mount(canvas,mode=2,onAvailable){
   if(slices||sliceWorker)return
   if(sliceFailed||typeof Worker!=='function'){if(allowSync)installSlices(createSlices(g,10));return}
   try{
-   const worker=new Worker('/knot-worker.js');sliceWorker=worker
+   const worker=new Worker('/knot-worker.js?v=3');sliceWorker=worker
    function finish(){worker.terminate();sliceWorker=null}
    worker.onmessage=({data})=>{finish();if(data.slices)installSlices(data.slices);else{sliceFailed=true;schedule()}}
    worker.onerror=()=>{finish();sliceFailed=true;schedule()}
-   worker.postMessage(null)
+   worker.postMessage({segments:g.parameters.tubularSegments,radial:g.parameters.radialSegments})
   }catch{sliceFailed=true;if(allowSync)installSlices(createSlices(g,10))}
  }
  const media=matchMedia('(prefers-reduced-motion: reduce)')
@@ -137,7 +136,7 @@ export function mount(canvas,mode=2,onAvailable){
   if(wantLayers)requestSlices(true)
   else if(elapsed>1.8&&!reduced)requestSlices()
   const ease=reduced||first?1:1-Math.exp(-dt*7)
-  split=mix(split,wantLayers&&slices&&(reduced||scan>.91)?1:0,ease)
+  split=mix(split,wantLayers&&slices&&(reduced||scan>=1.014)?1:0,ease)
   if(split<.004)split=0
   if(split>.996)split=1
   if(slices){
@@ -150,12 +149,15 @@ export function mount(canvas,mode=2,onAvailable){
   }
   mesh.visible=!forming&&split===0
   const showIntro=elapsed<INTRO_END
-  const targetCad=1
-  const targetScan=showIntro?(forming?SCAN_START:mix(0,SCAN_END,finish)):chosen===0&&(split<.02||reduced)?SCAN_START:SCAN_END
-  const targetGlow=showIntro&&!forming?1-smooth(.92,1,finish):0
-  // Follow the timeline directly during the intro, rather than adding a
-  // second easing delay to the progressing print fronts.
-  cad=showIntro?1:mix(cad,targetCad,ease);scan=showIntro?targetScan:mix(scan,targetScan,ease);glow=showIntro?targetGlow:mix(glow,targetGlow,ease)
+  const targetScan=showIntro?(forming?SCAN_START:mix(SCAN_START,SCAN_END,finish)):chosen===0&&(split===0||reduced)?SCAN_START:SCAN_END
+  // Animate the same single front in either direction at a steady rate.
+  // Reversing the selected mode reverses its current position immediately.
+  const beforeScan=scan
+  if(showIntro||reduced||first&&chosen!==2)scan=targetScan
+  else{const step=timeline*(SCAN_END-SCAN_START)/2.55;scan+=clamp(targetScan-scan,-step,step)}
+  cad=1
+  const advancing=!reduced&&!forming&&(showIntro||Math.abs(scan-beforeScan)>1e-6)
+  glow=advancing?smooth(-.02,.015,scan)*(1-smooth(.985,1.02,scan)):0
   const active=pointers.size>0
   if(!active&&!reduced){
    x=clamp(x+vx*dt,-1.48,1.48);y+=vy*dt
@@ -199,7 +201,7 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(850000/(w*h)))*quality:Math.min(devicePixelRatio,compact?1.7:1.8,Math.sqrt(900000/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(Math.max(1.12,devicePixelRatio),1.5,Math.sqrt(850000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?1.7:1.8,Math.sqrt(1200000/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   const surface=usingSoftware?softwareCanvas:canvas

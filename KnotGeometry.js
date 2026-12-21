@@ -1,15 +1,21 @@
 import * as T from 'three'
-export const SEGMENTS=192,RADIAL=32
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
+export const SEGMENTS=384,RADIAL=64
 export const smooth=(a,b,t)=>{const v=T.MathUtils.clamp((t-a)/(b-a),0,1);return v*v*(3-2*v)}
-export function createKnot(){const g=new T.TorusKnotGeometry(1.26,.56,SEGMENTS,RADIAL,2,3);g.center();return g}
+export function createKnot(segments=SEGMENTS,radial=RADIAL){const g=new T.TorusKnotGeometry(1.26,.56,segments,radial,2,3);g.center();return g}
 // Two open strands feed in from opposite edges along spatial guides, then
 // advance through complementary portions of the original torus knot.
 export const FORM_END=4.8
-export const arcRanges=[{start:72,end:195,side:-1,otherCount:69},{start:3,end:72,side:1,otherCount:123}]
+export function rangesFor(source){
+ const segments=source.parameters.tubularSegments
+ const a=Math.round(segments*3/192),b=Math.round(segments*72/192)
+ return [{start:b,end:segments+a,side:-1,otherCount:b-a},{start:a,end:b,side:1,otherCount:segments+a-b}]
+}
 // Cubic with prescribed endpoint velocities; unlike smoothstep, it need not stop.
 const pace=(u,a,b)=>{u=T.MathUtils.clamp(u,0,1);return u*u*(3-2*u)+a*u*(1-u)*(1-u)+b*u*u*(u-1)}
-const wrap=i=>((i%SEGMENTS)+SEGMENTS)%SEGMENTS
 export function createRope(source,arc){
+ const {tubularSegments:SEGMENTS,radialSegments:RADIAL}=source.parameters
+ const wrap=i=>((i%SEGMENTS)+SEGMENTS)%SEGMENTS
  const count=arc.end-arc.start,stride=RADIAL+1,sideCount=(count+1)*stride
  const pos=new Float32Array((sideCount+2*(stride+1))*3),nor=new Float32Array(pos.length),uv=new Float32Array(pos.length/3*2),idx=[]
  const g=new T.BufferGeometry()
@@ -123,6 +129,6 @@ export function createSlices(source,count=10){
  }
  return slabs.map((s,i)=>{
   cap(s,s.edges[0],-1);cap(s,s.edges[1],1)
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(s.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(s.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(s.u,2));g.setAttribute('cutFace',new T.Float32BufferAttribute(s.cut,1));g.computeBoundingSphere();return {geometry:g,offset:(i-(count-1)/2)*.105}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(s.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(s.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(s.u,2));g.setAttribute('cutFace',new T.Float32BufferAttribute(s.cut,1));const indexed=mergeVertices(g,1e-5);g.dispose();indexed.computeBoundingSphere();return {geometry:indexed,offset:(i-(count-1)/2)*.105}
  })
 }
