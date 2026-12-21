@@ -8,7 +8,9 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {parseModel,prepareNormals,packModel,unpackModel,fittedDistance} from './ModelGeometry'
+import {parseModel,packModel,fittedDistance} from './ModelGeometry'
+import {readModel,modelErrorMessage} from './ModelImport'
+export {readModel,modelErrorMessage,parseModelAsync} from './ModelImport'
 export {parseModel}
 
 export function decodePreview(buffer){
@@ -178,24 +180,6 @@ export function Materials({select}){
  const properties=[['Slightly grainy','Clips · hinges · functional parts'],['Smooth, detailed','Miniatures · display prototypes'],['Visible print layers','Housings · fit checks'],['Moulded surface','Matching copies · trial batches']]
  return <section ref={el} id="materials"><div className="materialHeading"><div><small>MATERIAL EXPLORER</small><h2>Find the right material<em>.</em></h2></div><p>Compare how each material looks and what it’s useful for. We can help you decide based on your part.</p></div><div className="samples"><div className="materialStage"><div className="stageLabel"><span>{m[0]}</span><span>Illustrative sample</span></div>{loaded?<Viewer id={5} value={idx}/>:<div className="stageReserve"/>}</div><div className="materialInfo"><div className="swatches">{materials.map(([name,,,,color],i)=><button key={name} aria-pressed={idx===i} onClick={()=>set(i)}><i style={{background:'#'+color.toString(16).padStart(6,'0')}}/>{name}</button>)}</div><div aria-live="polite"><small>{m[1]}</small><h3>{m[2]}</h3><p>{m[3]}</p><dl className="materialProperties"><div><dt>Surface</dt><dd>{properties[idx][0]}</dd></div><div><dt>Examples</dt><dd>{properties[idx][1]}</dd></div></dl></div><a href="#contact" className="cta" onClick={()=>select(m[0])}>Request {m[0]} ↘</a><p className="fine">Colours and finishes are illustrative; ask us about options for your project.</p></div></div></section>
 }
-export async function parseModelAsync(buffer,name){
- if(typeof Worker!=='function'){const result=parseModel(buffer,name);await prepareNormals(result.obj);return result}
- return new Promise((resolve,reject)=>{
-  const worker=new Worker('/model-parse-worker.js?v=2')
-  const done=()=>{clearTimeout(timer);worker.terminate()}
-  const timer=setTimeout(()=>{done();reject(new RangeError('Model preparation timed out. Your original file is unchanged.'))},45000)
-  worker.onmessage=({data:d})=>{done();if(d.error)reject(d.range?new RangeError(d.error):Error(d.error));else resolve({obj:unpackModel(d.meshes),triangles:d.triangles,dimensions:d.dimensions})}
-  worker.onerror=()=>{done();reject(Error('Model preparation unavailable'))}
-  worker.postMessage({buffer,name},[buffer])
- })
-}
-export async function readModel(file,name=file.name){
- const binary=/\.stl$/i.test(name)&&file.size>=84&&(new DataView(await file.slice(0,84).arrayBuffer()).getUint32(80,true)*50+84===file.size)
- const limit=binary?50:8
- if(file.size>limit*1048576)throw new RangeError('File size is '+(file.size/1048576).toFixed(1)+' MB. Export a binary STL up to 50 MB or an ASCII STL or OBJ up to 8 MB.')
- if(!/\.(obj|stl)$/i.test(name))throw new RangeError('Export your model as STL or OBJ first.')
- return parseModelAsync(await file.arrayBuffer(),name)
-}
 export function QuoteFields({material,select,model,setModel,demo}){
 const input=useRef(),seq=useRef(0)
 async function load(e){
@@ -205,7 +189,7 @@ async function load(e){
  try{
  const result=await readModel(file)
  if(token===seq.current)setModel({...result,file})
- }catch(err){if(token===seq.current)setModel({error:true,reason:err instanceof RangeError?err.message:"No readable mesh found. Re-export the model as a binary STL or OBJ with faces."})}}
+ }catch(err){if(token===seq.current)setModel({error:true,reason:modelErrorMessage(err)})}}
 return <><div className="qfields"><label>Material<select name="material" value={material} onChange={e=>select(e.target.value)}><option>Help me choose</option>{materials.map(([m])=><option key={m}>{m}</option>)}</select></label><label>How many pieces?<input type="number" name="quantity" min="1" max="999999" required defaultValue="1"/></label></div>
 <label>3D design file (optional)<input type="file" ref={input} accept=".stl,.obj" onChange={load}/></label>
 <p className="fine">No file yet? Skip this step. If you have a 3D design, you can preview it here. {demo?'Saving the demo keeps a copy in this browser. Use test files only.':'Your file is sent with the enquiry when you submit.'}</p><details className="fileHelp"><summary>Which files can I use?</summary><p>We can preview STL and OBJ files. Binary STL files can be up to 50 MB. Text (ASCII) STL and OBJ files can be up to 8 MB. The preview supports up to 1,050,000 triangles, the small shapes that form the surface.</p></details>

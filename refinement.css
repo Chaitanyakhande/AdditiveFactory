@@ -112,10 +112,13 @@
 @media(prefers-reduced-motion:reduce){.explorerChoices button{transition:none}}
 /* Stable layout for GPU, worker, poster and loading states. */
 html{scrollbar-gutter:stable}
-.managedViewport{display:grid;grid-template-rows:auto 52px}
+.managedViewport{display:grid;grid-template-rows:auto auto;min-width:0}
 .managedViewport>.studioSurface{position:relative;display:block;padding:0;aspect-ratio:1.75;overflow:hidden}
 .managedViewport>.studioSurface canvas{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;display:block}
-.managedViewport>.studioToolbar{min-height:52px;padding:4px 14px 8px;display:flex;align-items:center;gap:6px}
+.managedViewport>.studioToolbar{min-height:52px;padding:4px 14px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.managedViewport>.studioToolbar>span{min-width:0;white-space:normal;line-height:1.4}
+.managedViewport>.studioToolbar>span span{white-space:normal}
+.managedViewport>.studioToolbar button{min-height:44px;white-space:nowrap}
 .studioLoading,.studioFallback{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
 .studioLoading{display:grid;place-items:center;color:#dbeaf0;padding:12px;background:radial-gradient(ellipse,#244d66,#10283e 75%)}
 .studioFallback{pointer-events:none}
@@ -144,5 +147,13 @@ html{scrollbar-gutter:stable}
 }
 @media(max-width:760px){
  .managedViewport>.studioSurface,.explorerPanel .managedViewport>.studioSurface,.industryExplorer .explorerPanel .player .studioSurface,.player .stageReserve,.processStage .stageReserve,.materialStage .stageReserve{aspect-ratio:1.42}
- .managedViewport>.studioToolbar{padding:4px 10px 8px}
+ .managedViewport>.studioToolbar,.player .managedViewport>.studioToolbar,.quotePreview .managedViewport>.studioToolbar{grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px;padding:8px 12px 12px}
+ .managedViewport>.studioToolbar>span,.player .managedViewport>.studioToolbar>span{max-width:none;text-align:center;font-size:11px;line-height:1.4;white-space:normal}
+ .managedViewport>.studioToolbar button,.player .managedViewport>.studioToolbar button{min-height:44px;max-width:100%;padding:8px 15px}
+ .player .stageReserve,.processStage .stageReserve,.materialStage .stageReserve{margin-bottom:88px}
+ .processActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 12px}
+ .processActions button{min-height:44px;text-align:center}
+ .materialInfo .swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .materialInfo .swatches button{min-width:0;justify-content:center;white-space:normal}
+ .materialInfo .swatches i{flex-shrink:0}
 }

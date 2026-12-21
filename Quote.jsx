@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {Viewer,readModel,quoteData,quoteMaterials} from './Studio'
+import {Viewer,readModel,quoteData,quoteMaterials,modelErrorMessage} from './Studio'
 import './quote.css'
 
 const HELP='Help me choose'
@@ -44,7 +44,7 @@ export default function QuoteSection({d,material,select,current,demo,submit}){
    const result=await readModel(file)
    if(token===seq.current){setModel({...result,file});setUnits('mm')}
    else release(result.obj)
-  }catch(err){if(token===seq.current)setModel({error:true,name:file.name,reason:err instanceof RangeError?err.message:'No readable mesh found. Re-export the model as a binary STL or OBJ with faces.'})}
+  }catch(err){if(token===seq.current)setModel({error:true,name:file.name,reason:modelErrorMessage(err)})}
  }
  function drop(e){
   e.preventDefault();dragDepth.current=0;setDragging(false)

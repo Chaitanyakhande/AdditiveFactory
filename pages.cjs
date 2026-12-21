@@ -26,8 +26,9 @@ for (const dir of ['dist','public']) {
     fs.writeFileSync(folder+'/index.html',template.replace(/<title>.*?<\/title>/,()=>metadata))
   })
 }
-for(const name of ['logo.jpg','poster.jpg','knot-worker.js','studio-worker.js','knot-render-worker.js']){
+for(const name of ['logo.jpg','poster.jpg','knot-worker.js','studio-worker.js','knot-render-worker.js','model-parse-worker.js']){
   if(fs.existsSync('public/'+name)) fs.copyFileSync('public/'+name,'dist/'+name)
+  else if(name.endsWith('-worker.js')) throw new Error('Missing required worker: public/'+name)
   else console.warn('Missing public/'+name)
 }
 
