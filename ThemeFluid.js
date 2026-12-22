@@ -1,7 +1,5 @@
-// A single GPU surface: connected streams expand and merge into a
-// reflective liquid sheet, then recede through the same source. No DOM masks.
+// A continuous rounded molten pool: gravity-fed, then spreading and contracting.
 import * as T from 'three'
-const N=24
 const clamp=x=>Math.max(0,Math.min(1,x))
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
 // A generated equirectangular studio environment. Shared by solid liquid and knot.
@@ -18,60 +16,53 @@ export function studioEnvironment(){
  }
  const tex=new T.DataTexture(p,W,H,T.RGBAFormat);tex.needsUpdate=true;tex.wrapS=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;return tex
 }
+// Shared timing is symmetric around the fully covered theme exchange.
+export const meltProgress=t=>clamp(t<=.5?t/.5:(1-t)/.5);
+export function poolState(t,w,h,x,y,knotSize){
+ const q=meltProgress(t),min=Math.min(w,h),sx=w/min,sy=h/min,ox=x/min,oy=y/min,k=knotSize/min;
+ const pool=ease((q-.12)/.43),spread=ease((q-.48)/.48);
+ // The initial reservoir forms underneath the still-melting knot.
+ // The irregular front grows beyond the furthest corner before the palette swaps.
+ const far=Math.hypot(Math.max(ox,sx-ox),Math.max(oy,sy-oy))+ .18;
+ const rx=(.004+.52*pool)*k*(1-spread)+far*1.28*spread,
+ ry=(.003+.19*pool)*k*(1-spread)+far*1.28*spread;
+ return {q,sx,sy,ox,oy,rx,ry,pool,spread}
+}
 export function fluidSurface(env){
- const segments=Array.from({length:N},()=>new T.Vector4()),radii=Array.from({length:N},()=>new T.Vector2(-2,-2))
- const uniforms={segments:{value:segments},radii:{value:radii},size:{value:new T.Vector2(1,1)},time:{value:0},environment:{value:env},amount:{value:0},origin:{value:new T.Vector2(.5,.5)}}
+ const uniforms={size:{value:new T.Vector2(1,1)},origin:{value:new T.Vector2(.5,.5)},radius:{value:new T.Vector2(.01,.01)},time:{value:0},amount:{value:0},spread:{value:0},environment:{value:env}};
  const mat=new T.ShaderMaterial({uniforms,transparent:true,depthTest:false,depthWrite:false,vertexShader:`
  varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}
  `,fragmentShader:`
  precision highp float;
- varying vec2 uv0;uniform vec4 segments[24];uniform vec2 radii[24];uniform vec2 size,origin;uniform float time,amount;uniform sampler2D environment;
+ varying vec2 uv0; uniform vec2 size,origin,radius;uniform float time,amount,spread;uniform sampler2D environment;
  const float PI=3.14159265;
- float sm(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
  vec3 studio(vec3 r){return texture2D(environment,vec2(atan(r.z,r.x)/(2.*PI)+.5,asin(clamp(r.y,-1.,1.))/PI+.5)).rgb;}
  void main(){
- vec2 p=vec2(uv0.x,1.-uv0.y)*size;
- float d=10.;
- for(int i=0;i<24;i++){vec4 s=segments[i];vec2 q=s.zw-s.xy;float t=clamp(dot(p-s.xy,q)/max(dot(q,q),.000001),0.,1.);float sd=length(p-s.xy-q*t)-mix(radii[i].x,radii[i].y,t);d=sm(d,sd,.037);}
- float aa=max(fwidth(d),.0015);float coverage=1.-smoothstep(-aa,aa,d);
+ vec2 p=vec2(uv0.x,1.-uv0.y)*size,delta=p-origin;
+ vec2 e=delta/max(radius,vec2(.001));float a=atan(e.y,e.x);
+ // Large, unequal lobes; no growth from separate points, no circular wipe.
+ float uneven=1.+.12*sin(3.*a+.8+time*.8)+.07*cos(5.*a-1.1-time*1.2)+.035*sin(7.*a+time*1.7);
+ float d=(length(e)-uneven)*min(radius.x,radius.y);
+ float aa=max(fwidth(d),.001);float coverage=1.-smoothstep(-aa,aa,d);
  if(amount<.001||coverage<.002)discard;
- // Rounded volume from the signed field, plus a moving shallow fluid surface.
- float depth=max(0.,-d),relief=.12*(1.-exp(-depth*15.));
- float flow=length(p-origin),wave=sin(flow*15.-time*18.+sin(p.y*8.+time*4.))*.012+sin(p.x*9.+p.y*11.+time*6.)*.009;
- float z=relief+wave*smoothstep(0.,.07,depth);
- vec3 n=normalize(vec3(-dFdx(z)/max(.000001,fwidth(uv0.x)*size.x),dFdy(z)/max(.000001,fwidth(uv0.y)*size.y),1.));
- // Keep reflections smooth at the boundary and deep within the same sheet.
- vec3 ray=normalize(vec3((uv0.x-.5)*.34,(uv0.y-.5)*.34,-1.));vec3 r=reflect(ray,n);
- vec3 col=studio(r)*.82+vec3(.13,.16,.19);
- float fresnel=pow(1.-max(0.,n.z),3.);col=mix(col,studio(normalize(vec3(n.xy,.35)))*.82+vec3(.13,.16,.19),fresnel*.42);
- col+=vec3(.024,.028,.03)*smoothstep(.03,.12,depth);
- gl_FragColor=vec4(clamp(col,0.,1.),coverage*smoothstep(0.,.035,amount));
- }`})
- const scene=new T.Scene(),camera=new T.Camera();scene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
- function update(t,w,h,x,y){
- const min=Math.min(w,h),sx=w/min,sy=h/min,ox=x/min,oy=y/min;
- uniforms.size.value.set(sx,sy);uniforms.origin.value.set(ox,oy);uniforms.time.value=t;
- const grow=ease((t-.10)/.38),retract=ease((t-.52)/.40),a=grow*(1-retract);uniforms.amount.value=a;
- // At the midpoint the merged body covers the entire preview, allowing
- // the DOM underneath to switch atomically at full contrast.
- const wide=ease((a-.85)/.15),span=Math.hypot(sx,sy);
- // Two elongated, wide flows share the same neck. As they broaden
- // they form a single sheet rather than an expanding radial window.
- const neckX=ox-.12*Math.min(sx,1),neckY=oy-.045;
- const mobile=sy>sx,ends=mobile?[[sx*.24,-.18],[sx*.73,sy*1.18]]:[[-.18,sy*.33],[sx*1.18,sy*.73]];
- const delays=[0,.13];let k=0;
- for(let b=0;b<2;b++){
-  const end=ends[b],local=clamp((a-delays[b])/(1-delays[b])),length=ease(local),dx=end[0]-neckX,dy=end[1]-neckY;
-  const curve=(b===0?1:-1)*.19;
-  const point=u=>{const v=u*length;if(v<.17){const f=v/.17;return [ox+(neckX-ox)*f,oy+(neckY-oy)*f-.018*Math.sin(f*Math.PI)]}
-  const q=(v-.17)/.83,bend=Math.sin(q*Math.PI)*curve*(1+.16*Math.sin(t*10+b));return [neckX+dx*q-dy*bend,neckY+dy*q+dx*bend]}
-  for(let i=0;i<12;i++){
-   const v0=i/12,v1=(i+1)/12,p0=point(v0),p1=point(v1);
-   const width=v=>local<.001?-2:(.037+.24*local)*(.58+.42*Math.sin(Math.PI*clamp(v*1.1)))*(.42+.58*ease(local/.25))+wide*span*.64;
-   segments[k].set(...p0,...p1);radii[k].set(width(v0),width(v1));k++;
-  }
+ float inside=max(0.,-d);
+ // Curved meniscus and thick rounded pool, followed by broad liquid waves.
+ float rimHeight=.10*(1.-exp(-inside*19.));
+ float dome=.082*exp(-dot(e,e)*1.8)*(1.-spread);
+ float r=length(delta),waves=(.027*sin(r*15.-time*13.+1.2*sin(a*3.))+.019*sin(delta.x*10.+delta.y*8.+time*7.)+.013*cos(delta.y*18.-delta.x*6.-time*9.))*smoothstep(0.,.09,inside);
+ float z=rimHeight+dome+waves*(.4+.6*spread);
+ vec3 n=normalize(vec3(-dFdx(z)/max(.000001,fwidth(uv0.x)*size.x),-dFdy(z)/max(.000001,fwidth(uv0.y)*size.y),1.));
+ vec3 v=normalize(vec3((.5-uv0.x)*.30,(.5-uv0.y)*.30,1.)),rdir=reflect(-v,n);
+ vec3 col=studio(rdir)*.92+vec3(.075,.095,.115);
+ float fresnel=pow(1.-max(0.,dot(n,v)),3.);col+=fresnel*vec3(.10,.13,.16);
+ gl_FragColor=vec4(clamp(col,0.,1.),coverage*smoothstep(0.,.10,amount));
+ }`});
+ const scene=new T.Scene(),camera=new T.Camera();scene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
+ function update(t,w,h,x,y,knotSize){
+  const p=poolState(t,w,h,x,y,knotSize);
+  uniforms.size.value.set(p.sx,p.sy);uniforms.origin.value.set(p.ox,p.oy);uniforms.radius.value.set(p.rx,p.ry);
+  uniforms.time.value=t*2.6;uniforms.amount.value=p.pool;uniforms.spread.value=p.spread;
+  return p;
  }
- return a
- }
- return {scene,camera,update}
+ return {scene,camera,update};
 }

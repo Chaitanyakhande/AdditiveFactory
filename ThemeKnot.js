@@ -1,7 +1,7 @@
 // Standalone preview renderer. Nothing on the production site imports this.
 import * as T from 'three'
 import {createKnot} from './KnotGeometry'
-import {fluidSurface,studioEnvironment} from './ThemeFluid'
+import {fluidSurface,studioEnvironment,meltProgress} from './ThemeFluid'
 import {bakeKnotOcclusion} from './KnotLighting'
 let renderer,mesh,scene,camera,material,canvas,img,host,ready=false,failed=false,lastW=0,flowVertex=null,flowUV=null,flowOrigin=null,liquid=null,environment=null,fullSize='',lastRatio=0;
 function init(){
@@ -21,8 +21,8 @@ function init(){
  const uv=g.attributes.uv, pos=new Float32Array(uv.count*3), nor=new Float32Array(uv.count*3);
  for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i)*Math.PI*2,x=(u-.5)*5.3,y=.65*Math.sin(2*Math.PI*u),z=.32*Math.cos(2*Math.PI*u),slope=.65*2*Math.PI*Math.cos(2*Math.PI*u)/5.3,L=Math.hypot(1,slope),nx=-slope/L,ny=1/L;pos.set([x+nx*.36*Math.cos(v),y+ny*.36*Math.cos(v),z+.095*Math.sin(v)],i*3);const normal=new T.Vector3(nx*Math.cos(v)/.36,ny*Math.cos(v)/.36,Math.sin(v)/.095).normalize();nor.set(normal.toArray(),i*3)}
  g.setAttribute('ribbonPosition',new T.BufferAttribute(pos,3));g.setAttribute('ribbonNormal',new T.BufferAttribute(nor,3));
- material=new T.ShaderMaterial({uniforms:{phase:{value:0},direction:{value:1},kind:{value:0},glint:{value:0},melt:{value:0},unwrap:{value:0},energy:{value:0},meltClock:{value:0},environment:{value:environment},liquidMode:{value:0}},vertexShader:`
- attribute float knotAO;attribute vec3 ribbonPosition,ribbonNormal,tubeCenter;uniform float melt,unwrap,meltClock;varying vec3 N,V,P;varying vec2 U;varying float AO;
+ material=new T.ShaderMaterial({uniforms:{phase:{value:0},direction:{value:1},kind:{value:0},glint:{value:0},melt:{value:0},unwrap:{value:0},energy:{value:0},meltClock:{value:0},environment:{value:environment},liquidMode:{value:0},collapse:{value:0}},vertexShader:`
+ attribute float knotAO;attribute vec3 ribbonPosition,ribbonNormal,tubeCenter;uniform float melt,unwrap,meltClock,collapse;varying vec3 N,V,P;varying vec2 U;varying float AO;
  void main(){
  AO=mix(knotAO,1.,max(unwrap*.55,melt*.26));U=uv;
  vec3 p=mix(position,ribbonPosition,unwrap),n=normalize(mix(normal,ribbonNormal,unwrap));
@@ -35,7 +35,19 @@ function init(){
  p+=(position-tubeCenter)*(radius-1.)+centerOffset;
  // Subtle normal perturbation produces moving liquid reflections.
  n=normalize(n+melt*.065*vec3(cos(3.*a-time),sin(2.*a+time),sin(5.*a-time)));
- P=p;vec4 v=modelViewMatrix*vec4(p,1.);N=normalize(normalMatrix*n);V=-v.xyz;gl_Position=projectionMatrix*v;}
+ P=p;vec4 v=modelViewMatrix*vec4(p,1.);N=normalize(normalMatrix*n);
+ // Gravity first stretches the soft metal, then the bottom loops drain
+ // progressively into the common reservoir. Work in camera-facing space
+ // so the pool and the actual knot agree at every viewport size.
+ float height=clamp((v.y+2.1)/4.2,0.,1.);
+ float drain=smoothstep(height*.24,height*.24+.76,collapse);
+ float floorY=-1.94;
+ float sag=sin(drain*3.14159)*(.36+.20*sin(a*2.+time));
+ v.y=mix(v.y-sag,floorY+.12*sin(a*3.)*(1.-drain),drain);
+ v.x=mix(v.x,v.x*.45+.16*sin(a*3.),drain);
+ v.z=mix(v.z,-10.55,drain);
+ N=normalize(mix(N,normalize(vec3(N.x*.65,N.y*.45,N.z+.55)),drain*.8));
+ V=-v.xyz;gl_Position=projectionMatrix*v;}
  `,fragmentShader:`
  varying vec3 N,V,P;varying vec2 U;varying float AO;uniform float phase,direction,kind,glint,melt,unwrap,energy,liquidMode;uniform sampler2D environment;
  void main(){
@@ -63,7 +75,7 @@ function init(){
     +.58*key*vec3(.93,.98,1.)+.46*strip*vec3(.9,.97,1.)
     +.18*fill*vec3(.65,.8,.92)+rim*vec3(.12,.18,.22);
  vec3 env=texture2D(environment,vec2(atan(r.z,r.x)/6.2831853+.5,asin(clamp(r.y,-1.,1.))/3.14159265+.5)).rgb;
- chrome=mix(chrome,env*.82+vec3(.13,.16,.19),liquidMode);
+ chrome=mix(chrome,env*.92+vec3(.075,.095,.115),liquidMode);
  c=mix(c,chrome,melt*.94);
  float pulse=exp(-pow((U.x-(phase*1.18-.09))*20.,2.))*sin(phase*3.14159);
  c+=energy*pulse*(vec3(.025,.48,.68)+rim*vec3(.08,.22,.25));
@@ -78,7 +90,7 @@ function init(){
  const score=screen.x+Math.abs(screen.y)*.22+screen.z*.025;
  if(score<best){best=score;flowVertex=v.clone();flowUV=g.attributes.uv.getX(i);}}
  if(!flowVertex)flowVertex=new T.Vector3(-1.4,0,0);
- host.appendChild(canvas);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;ready=false;hide()});ready=true;return true;
+ renderer.compile(scene,camera);renderer.compile(liquid.scene,liquid.camera);host.appendChild(canvas);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;ready=false;hide()});ready=true;return true;
  }catch(e){failed=true;renderer?.dispose();canvas?.remove();return false;}
 }
 function hide(){flowOrigin=null;if(canvas){canvas.style.display='none';if(host&&canvas.parentElement!==host)host.appendChild(canvas);canvas.style.cssText=''}if(img)img.style.visibility=''}
@@ -91,7 +103,7 @@ function draw({p,mode,dark,turn=0,zoom=0,melt=0,unwrap=0,energy=0,float=false,sc
  if(float){const stage=document.getElementById('stage'),sr=stage.getBoundingClientRect();if(canvas.parentElement!==stage)stage.appendChild(canvas);canvas.style.cssText='position:absolute;inset:auto;left:'+(r.left-sr.left+r.width/2-w*scale/2)+'px;top:'+(r.top-sr.top+r.height/2-w*scale/2)+'px;margin:0;z-index:3;pointer-events:none;';}
  else if(canvas.parentElement!==host){host.appendChild(canvas);canvas.style.cssText=''}
  canvas.style.width=w*scale+'px';canvas.style.height=w*scale+'px';canvas.style.display='block';canvas.style.opacity=opacity;
- material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=mode==='material'?0:1;material.uniforms.glint.value=Math.sin(Math.PI*p);material.uniforms.melt.value=melt;material.uniforms.unwrap.value=unwrap;material.uniforms.energy.value=energy;material.uniforms.meltClock.value=clock;material.uniforms.liquidMode.value=0;
+ material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=mode==='material'?0:1;material.uniforms.glint.value=Math.sin(Math.PI*p);material.uniforms.melt.value=melt;material.uniforms.unwrap.value=unwrap;material.uniforms.energy.value=energy;material.uniforms.meltClock.value=clock;material.uniforms.liquidMode.value=0;material.uniforms.collapse.value=0;
  mesh.rotation.set(.33+turn*.22,-.25+turn,-.32-turn*.11);camera.position.z=10.55;
  mesh.scale.setScalar(1+zoom);
  renderer.render(scene,camera);img.style.visibility='hidden';
@@ -108,13 +120,18 @@ function drawLiquid({t,dark}){
  const key=w+'x'+h;if(fullSize!==key){renderer.setSize(w,h,false);fullSize=key;lastW=0}
  if(canvas.parentElement!==stage)stage.appendChild(canvas);canvas.style.cssText='position:absolute;inset:0;margin:0;z-index:3;pointer-events:none;display:block;width:'+w+'px;height:'+h+'px;filter:none';
  const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
- const m=ease(t/.22)*(1-ease((t-.70)/.30)),p=ease((t-.35)/.45),turn=.15*Math.sin(2*Math.PI*t)*Math.sin(Math.PI*t);
- material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=1;material.uniforms.glint.value=0;material.uniforms.melt.value=m;material.uniforms.unwrap.value=0;material.uniforms.energy.value=0;material.uniforms.meltClock.value=t;material.uniforms.liquidMode.value=1;
- mesh.rotation.set(.33+turn*.22,-.25+turn,-.32-turn*.11);mesh.scale.setScalar(1-.075*m);mesh.updateMatrixWorld();camera.updateMatrixWorld();
- const projected=flowVertex.clone().applyMatrix4(mesh.matrixWorld).project(camera),ox=kx+(projected.x+1)*kw*.5,oy=ky+(1-projected.y)*kh*.5;
- liquid.update(t,w,h,ox,oy);
- renderer.autoClear=false;renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.clear(true,true,true);if(t>.10&&t<.92)renderer.render(liquid.scene,liquid.camera);
- renderer.clearDepth();renderer.setViewport(kx,h-ky-kh,kw,kh);renderer.setScissor(kx,h-ky-kh,kw,kh);renderer.setScissorTest(true);renderer.render(scene,camera);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.autoClear=true;img.style.visibility='hidden';return true
+ const q=meltProgress(t),m=ease(q/.27),collapse=ease((q-.13)/.46),p=t>=.5?1:0;
+ material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=1;material.uniforms.glint.value=0;material.uniforms.melt.value=m;material.uniforms.unwrap.value=0;material.uniforms.energy.value=0;material.uniforms.meltClock.value=t;material.uniforms.liquidMode.value=1;material.uniforms.collapse.value=collapse;
+ mesh.rotation.set(.33,-.25,-.32);mesh.scale.setScalar(1);mesh.updateMatrixWorld();camera.updateMatrixWorld();
+ const bottom=new T.Vector3(0,-1.94,-10.55).applyMatrix4(camera.matrixWorld).project(camera);
+ const ox=kx+kw*.5,oy=ky+(1-bottom.y)*kh*.5;
+ const pool=liquid.update(t,w,h,ox,oy,kw);
+ renderer.autoClear=false;renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.clear(true,true,true);
+ // The rounded liquid front covers the collapsed mesh, not the reverse.
+ // Once the mesh has drained completely, only the reservoir remains.
+ if(q<.62){renderer.setViewport(kx,h-ky-kh,kw,kh);renderer.setScissor(kx,h-ky-kh,kw,kh);renderer.setScissorTest(true);renderer.render(scene,camera);renderer.setScissorTest(false)}
+ renderer.setViewport(0,0,w,h);if(pool.pool>.001)renderer.render(liquid.scene,liquid.camera);
+ renderer.autoClear=true;img.style.visibility='hidden';return true
  }catch(e){renderer.autoClear=true;renderer.setScissorTest(false);hide();return false}
 }
 window.themeKnot={draw,drawLiquid,hide,preload:init,getFlowOrigin:()=>flowOrigin};
