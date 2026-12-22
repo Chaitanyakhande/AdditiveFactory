@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Theme motion lab v5 · Additive Factory</title>
+<title>Theme motion lab v6 · Additive Factory</title>
 <style>
 @font-face{font-family:Mont;src:url('/montserrat-latin-400-normal-YBIMBXKC.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:Mont;src:url('/montserrat-latin-700-normal-2TPSQG6S.woff2') format('woff2');font-weight:700;font-display:swap}
@@ -61,7 +61,7 @@
 'use strict';
 const $=id=>document.getElementById(id),stage=$('stage'),base=$('base'),canvas=$('effects'),toggle=$('toggle'),scrub=$('scrub'),status=$('themeStatus'),replay=$('replay'),pct=$('pct'),choices=$('choices'),desc=$('description'),ctx=canvas.getContext('2d');
 const effects=[
-{id:'knotmetal',name:'Knot · Liquid metal',glyph:'≈',sub:'Volumetric melt and return',description:'The rounded knot turns to reflective liquid, releases a connected metallic flow from its surface, and reforms as the liquid returns. No flattening or disappearing.',duration:2200},
+{id:'knotmetal',name:'Knot · Liquid metal',glyph:'≈',sub:'GPU liquid surface',description:'Connected streams of reflective metal leave the knot, merge into a liquid sheet, then flow back as the new theme is revealed. No metallic border, grey crossfade or polygon reveal.',duration:2100},
 {id:'portal',name:'Knot portal',glyph:'◎',sub:'Cinematic camera approach',description:'Move toward the knot, through its central region as the theme changes, then return to the original composition.',duration:1500},
 {id:'energy',name:'Energy flow',glyph:'ϟ',sub:'Single tube-path pulse',description:'A single cyan pulse travels around the knot. The interface responds to the pulse and settles into the new theme.',duration:1550},
 {id:'unwrap',name:'Surface unwrapping',glyph:'〰',sub:'Knot to ribbon and back',description:'An experimental continuous 3D morph opens the knot into a ribbon, changes its finish, then reforms the knot.',duration:1850},
@@ -86,16 +86,16 @@ function resetVisual(){canvas.style.zIndex='';floatingImage?.remove();floatingIm
 function updateTheme(){base.dataset.theme=theme;toggle.dataset.theme=theme;toggle.textContent=theme==='light'?'☾':'☀';toggle.setAttribute('aria-label','Switch to '+(theme==='light'?'dark':'light')+' theme');status.textContent=theme==='light'?'Light mode':'Dark mode'}
 function overlay(){const o=base.cloneNode(true);o.removeAttribute('id');o.classList.add('overlay');o.dataset.theme=to;o.setAttribute('aria-hidden','true');o.inert=true;stage.insertBefore(o,canvas);overlays.push(o);return o}
 function rect(el){const r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();return {x:r.left-s.left,y:r.top-s.top,w:r.width,h:r.height}}
-function prepare(keep=false){if(active)return;if(!keep){from=theme;to=theme==='light'?'dark':'light'}base.dataset.theme=from;fit();active=true;window.themeKnot?.hide();if(['metal','glass','knotmetal','portal'].includes(currentId())){const o=overlay();if(['knotmetal','portal'].includes(currentId())){const k=o.querySelector('.knot img');if(k)k.style.visibility='hidden';const c=o.querySelector('.transition-knot');c?.remove();}}knotRect=knot?rect(knot):null;progress=0}
+function prepare(keep=false){if(active)return;if(!keep){from=theme;to=theme==='light'?'dark':'light'}base.dataset.theme=from;fit();active=true;window.themeKnot?.hide();if(['metal','glass','portal'].includes(currentId())){const o=overlay();if(['knotmetal','portal'].includes(currentId())){const k=o.querySelector('.knot img');if(k)k.style.visibility='hidden';const c=o.querySelector('.transition-knot');c?.remove();}}knotRect=knot?rect(knot):null;progress=0}
 function stop(){cancelAnimationFrame(raf);playing=false;replay.textContent=active?'▶ Resume':'▶ Switch theme'}
 function settle(){stop();if(active)theme=progress<.5?from:to;active=false;resetVisual();updateTheme();progress=0;scrub.value=0;pct.value='0%';replay.textContent='▶ Switch theme'}
-function finish(){stop();theme=to;active=false;resetVisual();updateTheme();progress=1;scrub.value=100;pct.value='100%';replay.textContent='▶ Switch theme'}
+function finish(){stop();theme=to;active=false;resetVisual();updateTheme();progress=1;scrub.value=100;pct.value='100%';replay.textContent='▶ Switch theme';knotRest()}
 function run(){const duration=currentId()==='metal'?1450:effect.duration;const begin=performance.now()-progress*duration;playing=true;replay.textContent='Ⅱ Pause';function tick(now){if(!playing)return;const t=clamp((now-begin)/duration);render(t);if(t>=1)finish();else raf=requestAnimationFrame(tick)}raf=requestAnimationFrame(tick)}
 function start(){settle();prepare();if(reduced){finish();return}run()}
 document.getElementById('viewmode').addEventListener('click',()=>{settle();withoutKnot=!withoutKnot;stage.classList.toggle('without-knot',withoutKnot);const b=document.getElementById('viewmode');b.setAttribute('aria-pressed',String(withoutKnot));b.textContent=withoutKnot?'Show knot':'Without knot';describe();});
 toggle.addEventListener('click',start);replay.addEventListener('click',()=>playing?stop():active?run():start());scrub.addEventListener('input',()=>{const t=+scrub.value/100;stop();if(!active)prepare(progress===1);render(t);if(t===1)finish();else replay.textContent='▶ Resume'});
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{reduced=e.matches;if(reduced&&active)finish()});
-new ResizeObserver(()=>{let t=progress;if(active){resetVisual();active=false;prepare(true);render(t)}else fit()}).observe(stage);
+new ResizeObserver(()=>{let t=progress;if(active){resetVisual();active=false;prepare(true);render(t)}else {fit();knotRest()}}).observe(stage);
 // The text remains stationary and the palette handoff is synchronized with the knot.
 function surface(p){palette(base,p)}
 function titanium(t){
@@ -127,66 +127,15 @@ function floatKnot(opts){
  const r=knotRect,scale=opts.scale||1,m=opts.melt||0;floatingImage.style.cssText='position:absolute;pointer-events:none;z-index:3;left:'+(r.x+r.w/2-r.w*scale/2)+'px;top:'+(r.y+r.h/2-r.h*scale/2)+'px;width:'+(r.w*scale)+'px;height:'+(r.h*scale)+'px;visibility:visible;opacity:'+(opts.opacity??1)+';transform:rotate('+((opts.turn||0)*15)+'deg) scale('+(1-.055*m)+');filter:brightness('+(opts.dark?1+.22*opts.p:1.22-.22*opts.p)+') drop-shadow(0 14px 12px #0004)';
  knot.style.visibility='hidden';return false;
 }
-// A thick, rounded, reflective liquid surface. The reveal is bounded by
-// a smooth moving contour, not a stroked line or a flat colour band.
-function fluidPath(pts,reverse=false){const p=reverse?[...pts].reverse():pts;for(let i=0;i<p.length;i++){const x=(p[i][0]+p[(i+1)%p.length][0])*.5,y=(p[i][1]+p[(i+1)%p.length][1])*.5;if(!i){const prev=p[p.length-1];ctx.moveTo((prev[0]+p[0][0])*.5,(prev[1]+p[0][1])*.5)}ctx.quadraticCurveTo(p[i][0],p[i][1],x,y)}ctx.closePath()}
-function liquidFill(outer,inner,style){ctx.beginPath();fluidPath(outer);if(inner)fluidPath(inner,true);ctx.fillStyle=style;ctx.fill('evenodd')}
-function fluidDrop(x,y,r,angle,stretch,alpha){
- if(r<.5||alpha<=0)return;
- ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(angle);ctx.scale(stretch,1);
- const g=ctx.createRadialGradient(-r*.28,-r*.38,r*.04,0,0,r);
- [[0,'#f8fdff'],[.17,'#d4eaf2'],[.35,'#7295a8'],[.57,'#243e50'],[.75,'#526f81'],[.91,'#bcd5df'],[1,'#2b485b']].forEach(([v,c])=>g.addColorStop(v,c));
- ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.restore();
-}
-function returnStream(x,y,t,span){
- const a=ease(t),head=1-a,tail=Math.min(1,head+.39*Math.sin(Math.PI*t)),left=[],right=[],n=24;
- if(tail-head<.005)return;
- const angle=2.75,dx=Math.cos(angle),dy=Math.sin(angle),nx=-dy,ny=dx;
- for(let i=0;i<=n;i++){const v=i/n,u=head+(tail-head)*v,curve=Math.sin(u*Math.PI)*span*.17,px=x+dx*u*span+nx*curve,py=y+dy*u*span+ny*curve;
- const radius=Math.sin(v*Math.PI)**.62*(2.3+5.1*Math.sin(Math.PI*t));left.push([px+nx*radius,py+ny*radius]);right.push([px-nx*radius,py-ny*radius])}
- const g=ctx.createLinearGradient(x-nx*10,y-ny*10,x+nx*10,y+ny*10);[[0,'#243b4b'],[.38,'#718d9e'],[.49,'#f0fcff'],[.64,'#93b8cb'],[1,'#294556']].forEach(([v,c])=>g.addColorStop(v,c));
- ctx.save();ctx.globalAlpha=Math.sin(Math.PI*t)*.94;liquidFill(left.concat(right.reverse()),null,g);ctx.restore();
-}
+function knotRest(){if(currentId()==='knotmetal'&&!active&&!reduced)window.themeKnot?.draw({p:1,mode:'focus',dark:theme==='dark'})}
+window.addEventListener('theme-knot-ready',knotRest);
 function knotMetal(t){
- canvas.style.zIndex='2'; // liquid flows behind the actual foreground knot
- const r=knotRect||{x:w*.5,y:h*.2,w:w*.3,h:h*.45};
- const m=ease(t/.25)*(1-ease((t-.7)/.30)),p=ease((t-.35)/.51);
- const real=floatKnot({p,mode:'melt',dark:to==='dark',turn:.23*Math.sin(TAU*t)*Math.sin(Math.PI*t),melt:m,clock:t,scale:1,zoom:-.085*m,opacity:1});
- const origin=real&&window.themeKnot?.getFlowOrigin?.();
- const x=origin?.x??r.x+r.w*.23,y=origin?.y??r.y+r.h*.51;
- const flow=ease((t-.13)/.61),max=Math.max(Math.hypot(x,y),Math.hypot(w-x,y),Math.hypot(x,h-y),Math.hypot(w-x,h-y))*1.18;
- const rr=max*flow,amp=Math.sin(Math.PI*flow)*Math.min(rr*.27,Math.min(w,h)*.095),outer=[],inner=[],ridge=[],segments=w<550?96:144;
- const width=Math.min(rr*.84,Math.min(w,h)*.063)*(1-.12*flow);
- for(let i=0;i<segments;i++){
- const a=i/segments*TAU,no=.78*Math.sin(3*a-flow*4.2)+.34*Math.sin(7*a+flow*4.5)+.12*Math.cos(11*a-flow*6);
- const R=Math.max(0,rr+amp*no),thickness=width*(.82+.24*Math.sin(a*4+flow*5)),inR=Math.max(0,R-thickness),midR=Math.max(0,R-thickness*.36);
- outer.push([x+Math.cos(a)*R,y+Math.sin(a)*R]);inner.push([x+Math.cos(a)*inR,y+Math.sin(a)*inR]);ridge.push([x+Math.cos(a)*midR,y+Math.sin(a)*midR]);
- }
- overlays[0].style.clipPath=flow===0?'inset(50% 50% 50% 50%)':flow===1?'none':'polygon('+outer.map(p=>p.map(v=>v.toFixed(1)+'px').join(' ')).join(',')+')';
- if(!ctx)return;
- if(flow>0&&flow<1){
- const alpha=Math.min(1,flow*14,(1-flow)*12);
- ctx.save();ctx.globalAlpha=alpha;
- // Smooth directional reflections across a filled, curved body.
- const g=ctx.createLinearGradient(x-rr*.72,y-rr*.85,x+rr*.88,y+rr*.72);
- [[0,'#172e41'],[.13,'#476879'],[.25,'#d3e8ef'],[.36,'#f4fcff'],[.43,'#829eae'],[.55,'#263d50'],[.66,'#486579'],[.80,'#c8e1eb'],[.89,'#648494'],[1,'#263d50']].forEach(([v,c])=>g.addColorStop(v,c));
- liquidFill(outer,inner,g);
- const bevel=ctx.createLinearGradient(x-rr,y-rr,x+rr,y+rr);[[0,'#effbff'],[.21,'#577788'],[.38,'#dff6ff'],[.56,'#254254'],[.78,'#83aabe'],[1,'#132c3d']].forEach(([v,c])=>bevel.addColorStop(v,c));
- ctx.globalAlpha=alpha*.88;liquidFill(outer,ridge,bevel);
- // Interior reflected curvature, feathered over the wide body rather than a hard outline.
- ctx.globalAlpha=alpha*.58;ctx.beginPath();fluidPath(ridge);ctx.strokeStyle='#d7f0fa';ctx.lineWidth=Math.max(.7,width*.08);ctx.stroke();
- ctx.restore();
- // Surface-tension beads stay next to a handful of fluid lobes, not particles.
- for(let i=0;i<7;i++){const k=Math.floor((i+.2+rand(i)*.5)*segments/7)%segments,q=outer[k],a=k/segments*TAU,life=Math.sin(Math.PI*flow)*alpha,rad=(2.2+rand(i+20)*4.6)*life,offset=rad*(1.3+rand(i+12));fluidDrop(q[0]+Math.cos(a)*offset,q[1]+Math.sin(a)*offset,rad,a,1.35,life)}
- }
- // Once the new theme is revealed, a few cohesive droplets visibly run
- // back along curved paths to the source and merge behind the metal tube.
- const ret=clamp((t-.68)/.29);
- if(ret>0&&ret<1){
- returnStream(x,y,ret,Math.min(w,h)*.31);
- for(let i=0;i<4;i++){const local=ease(clamp((ret-i*.065)/.80)),a=2.55+i*.82,dist=Math.min(w,h)*(.17+i*.027),R=dist*(1-local),curve=Math.sin(Math.PI*local)*(i%2?-.47:.47),px=x+Math.cos(a+curve)*R,py=y+Math.sin(a+curve)*R,rad=(6.2-i*.75)*Math.sin(Math.PI*local)**.45;
- fluidDrop(px,py,rad,a+curve,1.8-.65*local,Math.sin(Math.PI*local))}
- }
+ // Switch the real DOM only under the opaque merged GPU surface. There is
+ // never a low-contrast intermediate palette or a separate reveal mask.
+ const target=t>=.5?to:from;base.dataset.theme=target;toggle.dataset.theme=target;toggle.textContent=target==='dark'?'☀':'☾';status.textContent=target==='dark'?'Dark mode':'Light mode';
+ const drawn=window.themeKnot?.drawLiquid({t,dark:to==='dark'});
+ // No broken simulated fluid on browsers lacking a usable GPU.
+ if(!drawn&&knot){knot.style.filter='brightness('+(1+.10*Math.sin(Math.PI*t))+') drop-shadow(0 15px 15px var(--shadow))'}
 }
 function portal(t){
  const a=Math.pow(Math.sin(Math.PI*t),2.1),p=ease((t-.36)/.28),scale=1+2.35*a;

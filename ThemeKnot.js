@@ -1,15 +1,16 @@
 // Standalone preview renderer. Nothing on the production site imports this.
 import * as T from 'three'
 import {createKnot} from './KnotGeometry'
+import {fluidSurface,studioEnvironment} from './ThemeFluid'
 import {bakeKnotOcclusion} from './KnotLighting'
-let renderer,mesh,scene,camera,material,canvas,img,host,ready=false,failed=false,lastW=0,flowVertex=null,flowUV=null,flowOrigin=null;
+let renderer,mesh,scene,camera,material,canvas,img,host,ready=false,failed=false,lastW=0,flowVertex=null,flowUV=null,flowOrigin=null,liquid=null,environment=null,fullSize='',lastRatio=0;
 function init(){
  if(ready||failed)return ready;
  host=document.querySelector('#base .knot');img=host?.querySelector('img');if(!img)return false;
  canvas=document.createElement('canvas');canvas.className='transition-knot';canvas.setAttribute('aria-hidden','true');
  try{
  renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true});
- renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ renderer.setClearColor(0,0);lastRatio=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(lastRatio);environment=studioEnvironment();liquid=fluidSurface(environment);
  const g=createKnot(320,64);g.setAttribute('knotAO',new T.BufferAttribute(bakeKnotOcclusion(g),1));
  // Per-ring centerline gives the melt a genuinely rounded tube cross-section.
  const grid=g.attributes.position,centers=new Float32Array(grid.count*3),stride=65;
@@ -20,7 +21,7 @@ function init(){
  const uv=g.attributes.uv, pos=new Float32Array(uv.count*3), nor=new Float32Array(uv.count*3);
  for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i)*Math.PI*2,x=(u-.5)*5.3,y=.65*Math.sin(2*Math.PI*u),z=.32*Math.cos(2*Math.PI*u),slope=.65*2*Math.PI*Math.cos(2*Math.PI*u)/5.3,L=Math.hypot(1,slope),nx=-slope/L,ny=1/L;pos.set([x+nx*.36*Math.cos(v),y+ny*.36*Math.cos(v),z+.095*Math.sin(v)],i*3);const normal=new T.Vector3(nx*Math.cos(v)/.36,ny*Math.cos(v)/.36,Math.sin(v)/.095).normalize();nor.set(normal.toArray(),i*3)}
  g.setAttribute('ribbonPosition',new T.BufferAttribute(pos,3));g.setAttribute('ribbonNormal',new T.BufferAttribute(nor,3));
- material=new T.ShaderMaterial({uniforms:{phase:{value:0},direction:{value:1},kind:{value:0},glint:{value:0},melt:{value:0},unwrap:{value:0},energy:{value:0},meltClock:{value:0}},vertexShader:`
+ material=new T.ShaderMaterial({uniforms:{phase:{value:0},direction:{value:1},kind:{value:0},glint:{value:0},melt:{value:0},unwrap:{value:0},energy:{value:0},meltClock:{value:0},environment:{value:environment},liquidMode:{value:0}},vertexShader:`
  attribute float knotAO;attribute vec3 ribbonPosition,ribbonNormal,tubeCenter;uniform float melt,unwrap,meltClock;varying vec3 N,V,P;varying vec2 U;varying float AO;
  void main(){
  AO=mix(knotAO,1.,max(unwrap*.55,melt*.26));U=uv;
@@ -36,7 +37,7 @@ function init(){
  n=normalize(n+melt*.065*vec3(cos(3.*a-time),sin(2.*a+time),sin(5.*a-time)));
  P=p;vec4 v=modelViewMatrix*vec4(p,1.);N=normalize(normalMatrix*n);V=-v.xyz;gl_Position=projectionMatrix*v;}
  `,fragmentShader:`
- varying vec3 N,V,P;varying vec2 U;varying float AO;uniform float phase,direction,kind,glint,melt,unwrap,energy;
+ varying vec3 N,V,P;varying vec2 U;varying float AO;uniform float phase,direction,kind,glint,melt,unwrap,energy,liquidMode;uniform sampler2D environment;
  void main(){
  vec3 n=normalize(N),v=normalize(V);float facing=clamp(dot(n,v),0.,1.),rim=pow(1.-facing,2.);vec3 r=2.*facing*n-v;
  float a=dot(n,vec3(-.447,.727,.522)),b=dot(n,vec3(.835,-.193,.514));
@@ -61,6 +62,8 @@ function init(){
  vec3 chrome=vec3(.035,.055,.072)+.24*broad*vec3(.82,.9,1.)
     +.58*key*vec3(.93,.98,1.)+.46*strip*vec3(.9,.97,1.)
     +.18*fill*vec3(.65,.8,.92)+rim*vec3(.12,.18,.22);
+ vec3 env=texture2D(environment,vec2(atan(r.z,r.x)/6.2831853+.5,asin(clamp(r.y,-1.,1.))/3.14159265+.5)).rgb;
+ chrome=mix(chrome,env*.82+vec3(.13,.16,.19),liquidMode);
  c=mix(c,chrome,melt*.94);
  float pulse=exp(-pow((U.x-(phase*1.18-.09))*20.,2.))*sin(phase*3.14159);
  c+=energy*pulse*(vec3(.025,.48,.68)+rim*vec3(.08,.22,.25));
@@ -83,11 +86,12 @@ function draw({p,mode,dark,turn=0,zoom=0,melt=0,unwrap=0,energy=0,float=false,sc
  if(!init())return false;
  try{
  const r=img.getBoundingClientRect(),w=Math.round(r.width);if(w<1)return false;
+ renderer.autoClear=true;renderer.setScissorTest(false);const ratio=Math.min(devicePixelRatio||1,2);if(lastRatio!==ratio){renderer.setPixelRatio(ratio);lastRatio=ratio;lastW=0}if(fullSize){lastW=0;fullSize=''}
  const viewSize=Math.min(1000,Math.round(w*(mode==='portal'?2:1)));if(viewSize!==lastW){renderer.setSize(viewSize,viewSize,false);lastW=viewSize}
  if(float){const stage=document.getElementById('stage'),sr=stage.getBoundingClientRect();if(canvas.parentElement!==stage)stage.appendChild(canvas);canvas.style.cssText='position:absolute;inset:auto;left:'+(r.left-sr.left+r.width/2-w*scale/2)+'px;top:'+(r.top-sr.top+r.height/2-w*scale/2)+'px;margin:0;z-index:3;pointer-events:none;';}
  else if(canvas.parentElement!==host){host.appendChild(canvas);canvas.style.cssText=''}
  canvas.style.width=w*scale+'px';canvas.style.height=w*scale+'px';canvas.style.display='block';canvas.style.opacity=opacity;
- material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=mode==='material'?0:1;material.uniforms.glint.value=Math.sin(Math.PI*p);material.uniforms.melt.value=melt;material.uniforms.unwrap.value=unwrap;material.uniforms.energy.value=energy;material.uniforms.meltClock.value=clock;
+ material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=mode==='material'?0:1;material.uniforms.glint.value=Math.sin(Math.PI*p);material.uniforms.melt.value=melt;material.uniforms.unwrap.value=unwrap;material.uniforms.energy.value=energy;material.uniforms.meltClock.value=clock;material.uniforms.liquidMode.value=0;
  mesh.rotation.set(.33+turn*.22,-.25+turn,-.32-turn*.11);camera.position.z=10.55;
  mesh.scale.setScalar(1+zoom);
  renderer.render(scene,camera);img.style.visibility='hidden';
@@ -95,6 +99,24 @@ function draw({p,mode,dark,turn=0,zoom=0,melt=0,unwrap=0,energy=0,float=false,sc
  return true;
  }catch{hide();return false}
 }
-window.themeKnot={draw,hide,preload:init,getFlowOrigin:()=>flowOrigin};
-const warm=()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)init()};
+// Render liquid and actual knot in one context with matched environment.
+function drawLiquid({t,dark}){
+ if(!init())return false;
+ try{
+ const stage=document.getElementById('stage'),sr=stage.getBoundingClientRect(),r=img.getBoundingClientRect(),w=Math.round(sr.width),h=Math.round(sr.height),kw=Math.round(r.width),kh=Math.round(r.height),kx=Math.round(r.left-sr.left),ky=Math.round(r.top-sr.top);if(w<1||h<1||kw<1)return false;
+ const ratio=Math.max(1,Math.min(devicePixelRatio||1,1.65,Math.sqrt(900000/(w*h))));if(Math.abs(lastRatio-ratio)>.02){renderer.setPixelRatio(ratio);lastRatio=ratio;fullSize=''}
+ const key=w+'x'+h;if(fullSize!==key){renderer.setSize(w,h,false);fullSize=key;lastW=0}
+ if(canvas.parentElement!==stage)stage.appendChild(canvas);canvas.style.cssText='position:absolute;inset:0;margin:0;z-index:3;pointer-events:none;display:block;width:'+w+'px;height:'+h+'px;filter:none';
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+ const m=ease(t/.22)*(1-ease((t-.70)/.30)),p=ease((t-.35)/.45),turn=.15*Math.sin(2*Math.PI*t)*Math.sin(Math.PI*t);
+ material.uniforms.phase.value=p;material.uniforms.direction.value=dark?1:-1;material.uniforms.kind.value=1;material.uniforms.glint.value=0;material.uniforms.melt.value=m;material.uniforms.unwrap.value=0;material.uniforms.energy.value=0;material.uniforms.meltClock.value=t;material.uniforms.liquidMode.value=1;
+ mesh.rotation.set(.33+turn*.22,-.25+turn,-.32-turn*.11);mesh.scale.setScalar(1-.075*m);mesh.updateMatrixWorld();camera.updateMatrixWorld();
+ const projected=flowVertex.clone().applyMatrix4(mesh.matrixWorld).project(camera),ox=kx+(projected.x+1)*kw*.5,oy=ky+(1-projected.y)*kh*.5;
+ liquid.update(t,w,h,ox,oy);
+ renderer.autoClear=false;renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.clear(true,true,true);if(t>.10&&t<.92)renderer.render(liquid.scene,liquid.camera);
+ renderer.clearDepth();renderer.setViewport(kx,h-ky-kh,kw,kh);renderer.setScissor(kx,h-ky-kh,kw,kh);renderer.setScissorTest(true);renderer.render(scene,camera);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.autoClear=true;img.style.visibility='hidden';return true
+ }catch(e){renderer.autoClear=true;renderer.setScissorTest(false);hide();return false}
+}
+window.themeKnot={draw,drawLiquid,hide,preload:init,getFlowOrigin:()=>flowOrigin};
+const warm=()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&init())window.dispatchEvent(new Event('theme-knot-ready'))};
 if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:1200});else setTimeout(warm,300)
