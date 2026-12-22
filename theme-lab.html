@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Theme motion lab · Additive Factory</title>
+<title>Theme motion lab v2 · Additive Factory</title>
 <style>
 @font-face{font-family:Mont;src:url('/montserrat-latin-400-normal-YBIMBXKC.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:Mont;src:url('/montserrat-latin-700-normal-2TPSQG6S.woff2') format('woff2');font-weight:700;font-display:swap}
@@ -16,7 +16,8 @@
 .stage{position:relative;isolation:isolate;overflow:hidden;min-height:0;--duration:1100ms}
 .scene{--bg:#f2f6f7;--fg:#14283b;--panel:#fff;--muted:#456071;--line:#cddce3;--accent:#04b6e0;--button:#14283b;--buttonText:white;--shadow:#122b4230;position:relative;background:var(--bg);color:var(--fg)}
 .scene[data-theme=dark]{--bg:#0b1520;--fg:#f1f6fb;--panel:#13273a;--muted:#b3c5d3;--line:#2c4252;--accent:#10c7ef;--button:#08b9e6;--buttonText:#0c2232;--shadow:#000b}
-.scene.overlay{position:absolute;inset:0;z-index:2;pointer-events:none;will-change:clip-path}
+.scene.overlay{position:absolute;inset:0;z-index:2;pointer-events:none;will-change:transform,clip-path}
+.mocknav,.hero > div:first-child,.knot,.services > .eyebrow,.services > h3,.service{color:var(--fg)}
 .mocknav{height:64px;display:flex;align-items:center;gap:20px;padding:0 5.5%;background:var(--panel);border-bottom:1px solid var(--line);font-size:10px}
 .wordmark{display:flex;align-items:center;font-weight:700;letter-spacing:-.03em;line-height:1.08;gap:8px;font-size:13px;min-width:max-content}.emblem{width:34px;height:34px;border-radius:50%;background:#102536 url('/logo.jpg') no-repeat left center;background-size:auto 34px;display:block}.navlinks{display:flex;gap:14px;margin:auto;white-space:nowrap;color:var(--muted)}.mini-quote{background:var(--button);color:var(--buttonText);font-weight:700;padding:8px 12px;border-radius:5px;margin-right:42px;white-space:nowrap}
 .hero{display:grid;grid-template-columns:1fr 1fr;min-height:330px;align-items:center;padding:32px 5.5%;gap:10px;background:radial-gradient(ellipse at 78% 50%,var(--panel),transparent 66%),var(--bg)}
@@ -36,7 +37,7 @@
 </style></head>
 <body><main class="shell">
 <header class="top"><div class="brand"><span class="emblem"></span> ADDITIVE FACTORY</div><a class="back" href="/">Back to website ↗</a></header>
-<div class="intro"><div><h1>Theme transition lab<span style="color:#00b5e2">.</span></h1><p>Compare seven manufacturing-inspired effects on the same layout. Select an effect, then switch themes or scrub through the motion.</p></div></div>
+<div class="intro"><div><h1>Theme transition lab<span style="color:#00b5e2">.</span></h1><p>Compare eight distinct manufacturing-inspired effects on the same layout. Select an effect, then switch themes or scrub through the motion.</p></div></div>
 <div class="workspace">
 <section class="preview" aria-label="Live theme preview">
 <div class="previewbar"><strong>Live preview</strong><span id="themeStatus" aria-live="polite">Light mode</span></div>
@@ -56,73 +57,53 @@
 </main>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),
-stage=$('stage'),base=$('base'),canvas=$('effects'),toggle=$('toggle'),scrub=$('scrub'),status=$('themeStatus'),replay=$('replay'),pct=$('pct'),choices=$('choices'),desc=$('description');
+const $=id=>document.getElementById(id),stage=$('stage'),base=$('base'),canvas=$('effects'),toggle=$('toggle'),scrub=$('scrub'),status=$('themeStatus'),replay=$('replay'),pct=$('pct'),choices=$('choices'),desc=$('description'),ctx=canvas.getContext('2d');
 const effects=[
-{id:'ink',name:'Liquid ink',glyph:'◒',description:'An irregular ink-like bloom expands from the theme switch, with fluid wisps along its edge.',duration:1250},
-{id:'material',name:'Material transformation',glyph:'╱',description:'A sharp cyan laser front converts the page from one surface finish to another.',duration:1050},
-{id:'particles',name:'Particle wave',glyph:'⠿',description:'A curved wave of fine particles travels outward while the new theme forms behind it.',duration:1250},
-{id:'metal',name:'Liquid metal',glyph:'≈',description:'A flowing metallic boundary carries silver highlights and darker titanium reflections.',duration:1450},
-{id:'layers',name:'Layer by layer',glyph:'≡',description:'The interface is rebuilt in horizontal bands, like an additive manufacturing process.',duration:1150},
-{id:'cad',name:'CAD to reality',glyph:'▧',description:'A cyan technical grid temporarily reveals the interface at a moving reconstruction front.',duration:1350},
-{id:'hybrid',name:'Liquid metal + particles',glyph:'✳',description:'A sculpted metallic wave with cyan particle trails. The two effects are combined into one manufacturing-inspired transition.',duration:1500}
+{id:'studio',name:'Studio assembly',glyph:'◈',sub:'Lighting + precision motion',description:'The studio lighting changes while individual components turn and settle into their new finish. Recommended for the main site.',duration:1300},
+{id:'lighting',name:'Studio lighting',glyph:'☼',sub:'Continuous material response',description:'The entire scene changes its lighting continuously, including the reflections on the knot. Nothing is swept across the screen.',duration:1050},
+{id:'flip',name:'Mechanical flip',glyph:'◧',sub:'Independent rotating panels',description:'Each interface component rotates around its own hinge, revealing the opposite surface.',duration:1450},
+{id:'particles',name:'Particle reconstruction',glyph:'⠿',sub:'Disintegrate and reform',description:'The typography and knot dissolve into a cloud of particles, then reconstruct at their original positions.',duration:1750},
+{id:'layers',name:'Additive assembly',glyph:'≡',sub:'Individually deposited layers',description:'Separate horizontal slices slide into place from alternating sides, building the new interface from the bottom up.',duration:1550},
+{id:'explode',name:'Exploded assembly',glyph:'✥',sub:'Separate and reassemble',description:'The interface pieces move apart in depth, change material, then return to their exact alignment.',duration:1450},
+{id:'mould',name:'Injection moulding',glyph:'⊏',sub:'Compress and release',description:'Two steel mould halves compress the interface and release it with the opposite material finish.',duration:1500},
+{id:'metal',name:'Liquid metal',glyph:'≈',sub:'Flowing metallic boundary',description:'A single flowing metallic boundary reveals the new theme. This is the only spreading reveal in the collection.',duration:1450}
 ];
-let effect=effects[6],theme='light',from='light',to='dark',overlay=null,progress=0,raf=0,playing=false,w=0,h=0,dpr=1,ctx=canvas.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const TAU=Math.PI*2,clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x),rand=i=>{let n=Math.sin(i*127.1+311.7)*43758.5453;return n-Math.floor(n)};
-effects.forEach(e=>{const b=document.createElement('button');b.type='button';b.className='choice';b.setAttribute('aria-pressed',String(e===effect));b.innerHTML='<span class="glyph" aria-hidden="true">'+e.glyph+'</span><span><b>'+e.name+'</b><small>'+({'ink':'Organic bloom','material':'Laser scan','particles':'Digital reconstruction','metal':'Flowing metal','layers':'Additive build','cad':'Technical grid','hybrid':'Combined effect'}[e.id])+'</small></span>';b.addEventListener('click',()=>{settle();effect=e;document.querySelectorAll('.choice').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));desc.textContent=e.description;start()});choices.appendChild(b)});desc.textContent=effect.description;
-function resize(){w=stage.clientWidth;h=stage.clientHeight;dpr=Math.min(devicePixelRatio||1,1.8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx?.setTransform(dpr,0,0,dpr,0,0);if(overlay)render(progress)}
-new ResizeObserver(resize).observe(stage);
-function makeOverlay(){overlay=base.cloneNode(true);overlay.removeAttribute('id');overlay.classList.add('overlay');overlay.dataset.theme=to;overlay.setAttribute('aria-hidden','true');overlay.inert=true;stage.insertBefore(overlay,canvas)}
+const palettes={light:['#f2f6f7','#14283b','#ffffff','#456071','#cddce3','#04b6e0','#14283b','#ffffff','#122b4230'],dark:['#0b1520','#f1f6fb','#13273a','#b3c5d3','#2c4252','#10c7ef','#08b9e6','#0c2232','#000000bb']},keys=['bg','fg','panel','muted','line','accent','button','buttonText','shadow'];
+const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},rand=i=>{const n=Math.sin(i*127.1+311.7)*43758.5453;return n-Math.floor(n)},TAU=Math.PI*2;
+const rgb=s=>{const v=s.slice(1);return [0,2,4,6].map((i,j)=>j===3&&v.length<8?255:parseInt(v.slice(i,i+2),16))};
+function mix(a,b,t){const x=rgb(a),y=rgb(b),v=x.map((n,i)=>Math.round(n+(y[i]-n)*t));return 'rgba('+v.slice(0,3).join(',')+','+v[3]/255+')'}
+function palette(el,t){keys.forEach((k,i)=>el.style.setProperty('--'+k,mix(palettes[from][i],palettes[to][i],t)))}
+function resetPalette(el){keys.forEach(k=>el.style.removeProperty('--'+k))}
+const pieces=[...base.querySelectorAll('.mocknav,.hero > div:first-child,.knot,.services > .eyebrow,.services > h3,.service')],knot=base.querySelector('.knot img');
+let effect=effects[0],theme='light',from='light',to='dark',active=false,playing=false,progress=0,raf=0,w=0,h=0,dpr=1,overlays=[],points=[],pieceRects=[],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+effects.forEach(e=>{const b=document.createElement('button');b.type='button';b.className='choice';b.setAttribute('aria-pressed',String(e===effect));b.innerHTML='<span class="glyph" aria-hidden="true">'+e.glyph+'</span><span><b>'+e.name+'</b><small>'+e.sub+'</small></span>';b.addEventListener('click',()=>{settle();effect=e;document.querySelectorAll('.choice').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));desc.textContent=e.description;start()});choices.appendChild(b)});desc.textContent=effect.description;
 function clear(){ctx?.clearRect(0,0,w,h)}
+function fit(){w=stage.clientWidth;h=stage.clientHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx?.setTransform(dpr,0,0,dpr,0,0)}
+function resetVisual(){clear();overlays.forEach(o=>o.remove());overlays=[];[base,...pieces].forEach(el=>{resetPalette(el);['transform','opacity','filter','transformOrigin','willChange'].forEach(k=>el.style[k]='')});if(knot)knot.style.filter='';stage.style.background='';points=[]}
 function updateTheme(){base.dataset.theme=theme;toggle.dataset.theme=theme;toggle.textContent=theme==='light'?'☾':'☀';toggle.setAttribute('aria-label','Switch to '+(theme==='light'?'dark':'light')+' theme');status.textContent=theme==='light'?'Light mode':'Dark mode'}
-function stop(){cancelAnimationFrame(raf);playing=false;replay.textContent=overlay?'▶ Resume':'▶ Switch theme'}
-function settle(){stop();if(overlay){theme=progress<.5?from:to;overlay.remove();overlay=null}progress=0;scrub.value=0;pct.value='0%';clear();updateTheme();replay.textContent='▶ Switch theme'}
-function prepare(){if(overlay)return;from=theme;to=theme==='light'?'dark':'light';makeOverlay();progress=0}
-function finish(){stop();theme=to;overlay?.remove();overlay=null;clear();updateTheme();scrub.value=100;pct.value='100%';progress=1;replay.textContent='▶ Switch theme'}
-function start(){if(playing){settle()}if(overlay){settle()}prepare();if(reduced){finish();return}const begin=performance.now();playing=true;replay.textContent='Ⅱ Pause';function tick(now){if(!playing)return;const t=clamp((now-begin)/effect.duration);render(t);if(t>=1)finish();else raf=requestAnimationFrame(tick)}raf=requestAnimationFrame(tick)}
-function resume(){if(!overlay){start();return}const begin=performance.now()-progress*effect.duration;playing=true;replay.textContent='Ⅱ Pause';function tick(now){if(!playing)return;const t=clamp((now-begin)/effect.duration);render(t);if(t>=1)finish();else raf=requestAnimationFrame(tick)}raf=requestAnimationFrame(tick)}
-toggle.addEventListener('click',start);replay.addEventListener('click',()=>playing?stop():overlay?resume():start());scrub.addEventListener('input',()=>{const value=+scrub.value;stop();if(!overlay&&progress===1){theme=from;updateTheme();makeOverlay()}else prepare();render(value/100);replay.textContent='▶ Resume';if(value===100)finish()});
-matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{reduced=e.matches;if(reduced&&overlay)finish()});
-function radial(t,id){
- const p=ease(t),r=toggle.getBoundingClientRect(),s=stage.getBoundingClientRect(),cx=r.left+r.width/2-s.left,cy=r.top+r.height/2-s.top;
- const max=Math.max(Math.hypot(cx,cy),Math.hypot(w-cx,cy),Math.hypot(cx,h-cy),Math.hypot(w-cx,h-cy))*1.23,rr=max*p;
- const a=Math.sin(Math.PI*t)*Math.min(rr*.45,Math.min(w,h)*.105),pts=[];
- for(let i=0;i<128;i++){const angle=i/128*TAU;let noise=0;if(id==='ink')noise=.66*Math.sin(7*angle+3*t)+.31*Math.sin(13*angle-8*t)+.17*Math.sin(23*angle+4*t);else if(id==='metal'||id==='hybrid')noise=.71*Math.sin(4*angle-4*t)+.36*Math.sin(8*angle+6*t)+.12*Math.cos(15*angle-5*t);else noise=.44*Math.sin(5*angle-4*t)+.27*Math.sin(9*angle+3*t);const rad=Math.max(0,rr+a*noise);pts.push([cx+Math.cos(angle)*rad,cy+Math.sin(angle)*rad])}
- return {clip:pts,line:pts,closed:true};
-}
-function scan(t,id){
- const p=ease(t),a=id==='material'?w*.31:id==='cad'?w*.16:0,y=-55+p*(h+a+110),pts=[];
- for(let i=0;i<=64;i++){const x=w*i/64;let yy=y-a*(1-x/w);if(id==='layers')yy=Math.floor(y/12)*12+Math.sin(i*.19)*Math.sin(Math.PI*t)*2;else if(id==='cad')yy+=Math.sin(i*.20+t*8)*5;pts.push([x,yy])}
- return {clip:[[0,0],[w,0],...pts.slice().reverse()],line:pts,closed:false};
-}
-function trace(points,closed){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(closed)ctx.closePath()}
-function render(t){
- if(!overlay)return;progress=clamp(t);t=progress;scrub.value=Math.round(t*100);pct.value=Math.round(t*100)+'%';
- const id=effect.id,shape=['material','layers','cad'].includes(id)?scan(t,id):radial(t,id),line=shape.line;
- overlay.style.clipPath='polygon('+shape.clip.map(p=>p[0].toFixed(1)+'px '+p[1].toFixed(1)+'px').join(',')+')';
- clear();if(!ctx||t<=0||t>=1)return;
- const alpha=Math.min(1,t*12,(1-t)*9),dark=to==='dark';
- ctx.save();ctx.globalAlpha=alpha;ctx.lineJoin='round';ctx.lineCap='round';
- if(id==='ink'){
-   trace(line,shape.closed);ctx.strokeStyle=dark?'#0b1520a8':'#f3f7f7bb';ctx.lineWidth=3;ctx.stroke();
-   for(let i=0;i<105;i++){const n=(i*17)%line.length,p=line[n],q=line[(n+1)%line.length],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1,dist=(2+rand(i+1)*16)*Math.sin(Math.PI*t),x=p[0]+dy/l*dist,y=p[1]-dx/l*dist;ctx.fillStyle=dark?'#102333b0':'#e6eef1bb';ctx.beginPath();ctx.ellipse(x,y,1.8+rand(i)*5,1+rand(i+3)*2,Math.atan2(dy,dx),0,TAU);ctx.fill()}
- }else if(id==='metal'||id==='hybrid'){
-   const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#21394a');grad.addColorStop(.18,'#d5e9f2');grad.addColorStop(.38,'#647e91');grad.addColorStop(.56,'#e9faff');grad.addColorStop(.74,'#415e73');grad.addColorStop(1,'#9ed8e7');
-   trace(line,true);ctx.lineWidth=15;ctx.strokeStyle='#405f7466';ctx.stroke();ctx.lineWidth=9;ctx.strokeStyle=grad;ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#e5f9ffd0';ctx.stroke();
- }else if(id==='material'){
-   trace(line,false);ctx.strokeStyle='#00b9e344';ctx.lineWidth=22;ctx.stroke();ctx.strokeStyle='#00b9e399';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#c4faff';ctx.lineWidth=2;ctx.stroke();
- }else if(id==='layers'){
-   for(let j=1;j<=4;j++){ctx.beginPath();line.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]-j*12):ctx.moveTo(p[0],p[1]-j*12));ctx.lineWidth=1;ctx.strokeStyle='rgba(9,182,224,'+(.30-j*.04)+')';ctx.stroke()}
-   trace(line,false);ctx.strokeStyle='#0abce8';ctx.lineWidth=2.5;ctx.stroke();
- }else if(id==='cad'){
-   ctx.save();ctx.beginPath();line.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));line.slice().reverse().forEach(p=>ctx.lineTo(p[0],p[1]+66));ctx.closePath();ctx.clip();
-   ctx.fillStyle=dark?'#0d3850b0':'#d4f2fac0';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#16c5ef66';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<w;x+=17){ctx.moveTo(x,0);ctx.lineTo(x,h)}for(let y=0;y<h;y+=17){ctx.moveTo(0,y);ctx.lineTo(w,y)}ctx.stroke();ctx.restore();trace(line,false);ctx.strokeStyle='#8bf1ff';ctx.lineWidth=2;ctx.stroke();
- }
- if(id==='particles'||id==='hybrid'){
-   const n=w<550?220:430;
-   for(let i=0;i<n;i++){const q=rand(i*3+1)*line.length,j=Math.floor(q),p=line[j],next=line[(j+1)%line.length],f=q-j;const dx=next[0]-p[0],dy=next[1]-p[1],len=Math.hypot(dx,dy)||1,speed=rand(i*9+8),offset=(rand(i*5+6)-.36)*(id==='hybrid'?49:90)*Math.sin(Math.PI*t),drift=Math.sin(i*7+t*11)*8;let x=p[0]+dx*f+dy/len*offset+drift,y=p[1]+dy*f-dx/len*offset;ctx.globalAlpha=alpha*(.28+.68*speed)*(1-Math.abs(offset)/110);ctx.fillStyle=rand(i+55)>.64?'#b6f6ff':dark?'#1bd0f2':'#087da7';ctx.beginPath();ctx.arc(x,y,.65+speed*1.6,0,TAU);ctx.fill()}
- }
- ctx.restore();
-}
-resize();
+function overlay(){const o=base.cloneNode(true);o.removeAttribute('id');o.classList.add('overlay');o.dataset.theme=to;o.setAttribute('aria-hidden','true');o.inert=true;stage.insertBefore(o,canvas);overlays.push(o);return o}
+function rect(el){const r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();return {x:r.left-s.left,y:r.top-s.top,w:r.width,h:r.height}}
+function sample(){const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);const g=c.getContext('2d',{willReadFrequently:true});if(!g)return [];g.fillStyle='#fff';const walk=document.createTreeWalker(base,NodeFilter.SHOW_TEXT);let node;
+while(node=walk.nextNode()){if(!node.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(node);const style=getComputedStyle(node.parentElement);g.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;g.textBaseline='bottom';const s=stage.getBoundingClientRect();const matches=[...node.textContent.matchAll(/\S+/g)];for(const m of matches){r.setStart(node,m.index);r.setEnd(node,m.index+m[0].length);const b=r.getBoundingClientRect();if(b.width&&b.height)g.fillText(m[0],b.left-s.left,b.bottom-s.top, b.width)}}
+base.querySelectorAll('img').forEach(im=>{if(im.complete&&im.naturalWidth){const b=rect(im);try{g.drawImage(im,b.x,b.y,b.w,b.h)}catch{}}});g.strokeStyle='#fff';g.lineWidth=1;pieces.filter(p=>p.matches('.service,.mocknav')).forEach(p=>{const b=rect(p);g.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2)});
+let data;try{data=g.getImageData(0,0,c.width,c.height).data}catch{return []}const pts=[],step=w<550?4:5;for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){const j=(y*c.width+x)*4;if(data[j+3]>75)pts.push({x,y,shade:(data[j]+data[j+1]+data[j+2])/765})}
+const stride=Math.max(1,Math.ceil(pts.length/5200));return pts.filter((_,i)=>i%stride===0)}
+function prepare(keep=false){if(active)return;if(!keep){from=theme;to=theme==='light'?'dark':'light'}base.dataset.theme=from;fit();active=true;pieceRects=pieces.map(rect);if(effect.id==='metal')overlay();if(effect.id==='layers'){const n=w<550?10:14;for(let i=0;i<n;i++){let o=overlay();o.style.clipPath='inset('+(i/n*100)+'% 0 '+((n-i-1)/n*100)+'% 0)';o.style.visibility='hidden'}}if(effect.id==='particles')points=sample();progress=0}
+function stop(){cancelAnimationFrame(raf);playing=false;replay.textContent=active?'▶ Resume':'▶ Switch theme'}
+function settle(){stop();if(active)theme=progress<.5?from:to;active=false;resetVisual();updateTheme();progress=0;scrub.value=0;pct.value='0%';replay.textContent='▶ Switch theme'}
+function finish(){stop();theme=to;active=false;resetVisual();updateTheme();progress=1;scrub.value=100;pct.value='100%';replay.textContent='▶ Switch theme'}
+function run(){const begin=performance.now()-progress*effect.duration;playing=true;replay.textContent='Ⅱ Pause';function tick(now){if(!playing)return;const t=clamp((now-begin)/effect.duration);render(t);if(t>=1)finish();else raf=requestAnimationFrame(tick)}raf=requestAnimationFrame(tick)}
+function start(){settle();prepare();if(reduced){finish();return}run()}
+toggle.addEventListener('click',start);replay.addEventListener('click',()=>playing?stop():active?run():start());scrub.addEventListener('input',()=>{const t=+scrub.value/100;stop();if(!active)prepare(progress===1);render(t);if(t===1)finish();else replay.textContent='▶ Resume'});
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{reduced=e.matches;if(reduced&&active)finish()});
+new ResizeObserver(()=>{let t=progress;if(active){resetVisual();active=false;prepare(true);render(t)}else fit()}).observe(stage);
+function lighting(t,hybrid){const p=ease(t),pulse=Math.sin(Math.PI*t);palette(base,p);const dark=from==='dark'?1-p:p;if(knot)knot.style.filter='brightness('+(1+.22*dark+.09*pulse)+') contrast('+(1+.03*dark)+') drop-shadow(0 '+(16+2*dark)+'px '+(13+7*dark)+'px '+mix('#122b4230','#00000099',dark)+')';if(hybrid){pieces.forEach((el,i)=>{const l=ease((t-i*.035)/.72),a=Math.sin(Math.PI*l);el.style.transform='perspective(950px) translate3d(0,'+(-a*(i%2?9:5))+'px,'+(a*22)+'px) rotateY('+(a*(i%2?9:-9))+'deg)';el.style.opacity=String(1-a*.07)})}}
+function mechanical(t){palette(base,ease(t));pieces.forEach((el,i)=>{const q=ease((t-i*.042)/.66),ang=q<.5?q*180:(q-1)*180;palette(el,q<.5?0:1);el.style.transform='perspective(760px) rotate'+(i%3===0?'X':'Y')+'('+ang+'deg)';el.style.opacity=String(.10+.9*Math.abs(Math.cos(ang*Math.PI/180)));el.style.transformOrigin='center center'})}
+function explode(t){palette(base,ease(t));pieces.forEach((el,i)=>{const q=ease((t-i*.018)/.83),a=Math.sin(Math.PI*q),r=pieceRects[i],dx=(r.x+r.w/2-w/2)/Math.max(w,1),dy=(r.y+r.h/2-h/2)/Math.max(h,1);palette(el,q<.5?0:1);el.style.transform='perspective(1050px) translate3d('+(dx*a*110)+'px,'+(dy*a*92)+'px,'+(a*75)+'px) rotateY('+(-dx*a*28)+'deg) rotateX('+(dy*a*23)+'deg)';el.style.opacity=String(1-a*.26)})}
+function particles(t){const a=Math.pow(Math.sin(Math.PI*t),.8),p=ease(t);palette(base,p);pieces.forEach(el=>el.style.opacity=String(1-ease(a*1.7)));if(!ctx)return;ctx.save();const particleColor=mix(palettes[from][1],palettes[to][1],p);for(let i=0;i<points.length;i++){const pt=points[i],r=rand(i*5+1),ang=rand(i*3+3)*TAU,dist=(15+rand(i*7+2)*Math.min(w,h)*.29)*a,x=pt.x+Math.cos(ang+t*2)*dist,y=pt.y+Math.sin(ang+t*2)*dist;ctx.globalAlpha=Math.min(1,a*2)*(.4+.6*r);ctx.fillStyle=r>.73?'#12c7ef':particleColor;const size=1+r*1.6;ctx.fillRect(x,y,size,size)}ctx.restore()}
+function layers(t){const n=overlays.length;for(let i=0;i<n;i++){const o=overlays[i],q=ease((t-(n-1-i)*.68/n)/.26);o.style.visibility=q===0?'hidden':'visible';o.style.transform='translate3d('+((1-q)*(i%2===0?-1:1)*Math.min(w*.22,135))+'px,'+((1-q)*-8)+'px,0)';o.style.opacity=String(q);if(ctx&&q>0&&q<1){ctx.fillStyle='rgba(8,190,232,'+(Math.sin(q*Math.PI)*.85)+')';ctx.fillRect(0,h*i/n,w,1.5)}}}
+function mould(t){const q=ease(t),a=Math.sin(Math.PI*t),compression=Math.pow(a,1.75);palette(base,q<.5?0:1);base.style.transform='scale('+(1-compression*.045)+','+(1-compression*.32)+')';stage.style.background=mix('#e0e9ee','#0b1520',from==='dark'?1-q:q);if(!ctx)return;const depth=h*.165*compression;for(const top of [true,false]){const y=top?0:h-depth,g=ctx.createLinearGradient(0,y,0,y+depth);g.addColorStop(0,'#253848');g.addColorStop(.45,'#718b9c');g.addColorStop(.75,'#b4cbd4');g.addColorStop(1,'#354c5e');ctx.fillStyle=g;ctx.fillRect(0,y,w,depth);ctx.fillStyle='#16bce3';ctx.fillRect(0,top?depth-2:y,w,2)}}
+function metal(t){const r=rect(toggle),x=r.x+r.w/2,y=r.y+r.h/2,max=Math.max(Math.hypot(x,y),Math.hypot(w-x,y),Math.hypot(x,h-y),Math.hypot(w-x,h-y))*1.23,rr=max*ease(t),amp=Math.sin(Math.PI*t)*Math.min(rr*.4,Math.min(w,h)*.105),pts=[];for(let i=0;i<128;i++){const a=i/128*TAU,r=rr+amp*(.71*Math.sin(4*a-4*t)+.36*Math.sin(8*a+6*t));pts.push([x+Math.cos(a)*r,y+Math.sin(a)*r])}overlays[0].style.clipPath='polygon('+pts.map(p=>p.map(x=>x.toFixed(1)+'px').join(' ')).join(',')+')';if(!ctx||t===0||t===1)return;ctx.save();ctx.globalAlpha=Math.min(1,t*12,(1-t)*9);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();const g=ctx.createLinearGradient(0,0,w,h);['#263e50','#d5e9f2','#647e91','#e9faff','#415e73','#9ed8e7'].forEach((c,i)=>g.addColorStop(i/5,c));ctx.lineWidth=12;ctx.strokeStyle=g;ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#e5f9ff';ctx.stroke();ctx.restore()}
+function render(t){if(!active)return;progress=clamp(t);t=progress;scrub.value=Math.round(t*100);pct.value=Math.round(t*100)+'%';clear();switch(effect.id){case 'studio':lighting(t,true);break;case 'lighting':lighting(t,false);break;case 'flip':mechanical(t);break;case 'particles':particles(t);break;case 'layers':layers(t);break;case 'explode':explode(t);break;case 'mould':mould(t);break;case 'metal':metal(t);break}}
+fit();
 </script></body></html>
