@@ -34,3 +34,9 @@ for(const name of ['logo.jpg','poster.jpg','knot-worker.js','studio-worker.js','
 
 
 if(fs.existsSync('public/studio'))fs.cpSync('public/studio','dist/studio',{recursive:true})
+
+// Isolated theme-motion preview. No route or runtime changes to the website.
+for (const dir of ['dist','public']) {
+ fs.mkdirSync(dir+'/theme-lab',{recursive:true})
+ fs.copyFileSync('theme-lab.html',dir+'/theme-lab/index.html')
+}
