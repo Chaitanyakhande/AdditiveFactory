@@ -40,3 +40,7 @@ for (const dir of ['dist','public']) {
  fs.mkdirSync(dir+'/theme-lab',{recursive:true})
  fs.copyFileSync('theme-lab.html',dir+'/theme-lab/index.html')
 }
+
+// Bundle the optional WebGL knot only for the isolated theme lab.
+require('esbuild').buildSync({entryPoints:['ThemeKnot.js'],bundle:true,minify:true,format:'iife',outfile:'dist/theme-lab/knot.js'})
+fs.copyFileSync('dist/theme-lab/knot.js','public/theme-lab/knot.js')
