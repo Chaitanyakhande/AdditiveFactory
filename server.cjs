@@ -20,8 +20,8 @@ if(route){r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return r.
 const post=q.method==='POST'
 if(!path.startsWith('/api/')){
 let name=['/','/gallery','/gallery/'].includes(path)?'home.html':['/admin','/admin/'].includes(path)?'index.html':path.slice(1)
-let mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',woff2:'font/woff2',woff:'font/woff'}[name.split('.').pop()]
-if(!mime||!/^[-\w]+\.\w+$/.test(name)||!fs.existsSync('public/'+name))return send({},404)
+let mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',woff2:'font/woff2',woff:'font/woff'}[name.split('.').pop()]
+if(!mime||!/^[-\w]+\.\w+$/.test(name)&&!/^studio\/(?:process|material)-\d+\.(?:webp|mp4)$/.test(name)||!fs.existsSync('public/'+name))return send({},404)
 return send(fs.readFileSync('public/'+name),200,mime)}
 const read=()=>require('./siteCopy.cjs')(JSON.parse(db.prepare('SELECT data FROM content WHERE id=1').get()?.data||'{}'))
 if(path==='/api/site'&&!post)return send(read())

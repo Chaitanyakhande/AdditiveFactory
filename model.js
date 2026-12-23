@@ -128,7 +128,7 @@ export function mount(canvas,mode=2,onAvailable){
   }catch{sliceFailed=true;if(allowSync)installSlices(createSlices(g,10))}
  }
  const media=matchMedia('(prefers-reduced-motion: reduce)')
- let reduced=media.matches,chosen=mode,elapsed=reduced||mode!==2?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
+ let reduced=media.matches,chosen=mode,elapsed=reduced||usingSoftware||mode!==2?INTRO_END:0,visible=false,last=0,phase=0,frame=0,disposed=false,lost=false
  let quality=1,slow=0,good=0,softwareCost=0,x=.33,y=-.25,rx=x,ry=y,first=true
  const pointers=new Map()
  let vx=0,vy=0,zoom=1,rz=1,resume=1,lastInput=-Infinity,lastMove=0,pinch=0,compact=false
@@ -136,12 +136,12 @@ export function mount(canvas,mode=2,onAvailable){
  const zoomBy=f=>{zoom=clamp(zoom*f,.78,1.28);lastInput=performance.now();schedule()}
  function resetView(){x=.33;y=-.25;vx=vy=0;zoom=1;phase=0;idle=0;resume=0;lastInput=performance.now();schedule()}
  const mix=T.MathUtils.lerp
- let cad=1,scan=mode===0?SCAN_START:mode===1?SCAN_END:SCAN_START,glow=0,flow=0,flowAmount=0,idle=0,cadScan=0
+ let cad=1,scan=mode===0?SCAN_START:(mode===1||usingSoftware||reduced)?SCAN_END:SCAN_START,glow=0,flow=0,flowAmount=0,idle=0,cadScan=0
  function draw(now=performance.now()){
   frame=0
   if(!visible||document.hidden||disposed||lost)return
   // Keep the software path responsive and avoid monopolizing the CPU.
-  if(usingSoftware&&!reduced&&last&&now-last<25){schedule();return}
+  if(usingSoftware&&!reduced&&last&&now-last<33){schedule();return}
   const real=last?(now-last)/1000:0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
   if(last&&!reduced){
    slow=(usingSoftware?softwareCost>48:real>.026)?slow+1:Math.max(0,slow-1)
@@ -197,7 +197,7 @@ export function mount(canvas,mode=2,onAvailable){
    phase=(phase+dt*.42*resume)%(Math.PI*2)
    flow=(flow+dt/6.2)%1
   }
-  const alive=!reduced&&!forming
+  const alive=!reduced&&!forming&&!usingSoftware
   idle=reduced?0:mix(idle,alive?1:0,ease*.36)
   flowAmount=reduced?0:mix(flowAmount,alive&&!showIntro&&chosen===2&&scan>.99&&split===0?1:0,ease*.48)
   mat.uniforms.cad.value=cad;mat.uniforms.scan.value=scan;mat.uniforms.layer.value=split;mat.uniforms.edgeGlow.value=glow
@@ -218,7 +218,7 @@ export function mount(canvas,mode=2,onAvailable){
    if(!recovered){lost=true;cpu?.dispose();softwareCanvas?.remove();cpu=null;softwareCanvas=null;usingSoftware=false;delete canvas.dataset.renderer;canvas.classList.remove('modelReady');canvas.classList.add('fallback');onAvailable?.(false);return}
   }
   canvas.classList.add('modelReady');first=false
-  if(!reduced)schedule()
+  if(!reduced&&(!usingSoftware||elapsed<INTRO_END||Math.abs(scan-targetScan)>.0001||Math.abs(split-splitTarget)>.0001||active||Math.abs(rx-x)+Math.abs(ry-y)+Math.abs(rz-zoom)>.0005||Math.abs(vx)+Math.abs(vy)>.012))schedule()
  }
  function schedule(){if(!frame&&visible&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
  const observer=new IntersectionObserver(([e])=>{if(visible!==e.isIntersecting)last=0;visible=e.isIntersecting;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
@@ -229,7 +229,7 @@ export function mount(canvas,mode=2,onAvailable){
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
   compact=w<=480
-  const ratio=usingSoftware?Math.min(Math.max(1.35,devicePixelRatio),1.8,Math.sqrt(950000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?1250000:1800000)/(w*h)))*quality
+  const ratio=usingSoftware?Math.min(Math.max(1,devicePixelRatio),1.5,Math.sqrt(600000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?1250000:1800000)/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
   const surface=usingSoftware?softwareCanvas:canvas

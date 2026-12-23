@@ -73,7 +73,9 @@ html.af-printing.af-word-ready header>a:first-child img{visibility:visible;clip-
 </style>
 <div id="fabrication">
 <script>
-if(location.pathname==='/'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+let afIntroSeen=false;try{afIntroSeen=sessionStorage.getItem('af-intro-seen')==='1'}catch{}
+if(location.pathname==='/'&&!location.hash&&!afIntroSeen&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ try{sessionStorage.setItem('af-intro-seen','1')}catch{}
  document.documentElement.classList.add('af-printing')
  window.afPrintTimeout=setTimeout(()=>{document.documentElement.classList.remove('af-printing','af-word-ready');document.getElementById('fabrication')?.remove();window.dispatchEvent(new Event('afprintend'))},7000)
 }
