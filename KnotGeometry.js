@@ -32,13 +32,20 @@ export function createRope(source,arc){
   if(i)dist.push(dist[i-1]+c.distanceTo(centers[i-1]))
  }
  const end=centers[0],tangent0=centerAt(arc.start+1).sub(centerAt(arc.start-1)).normalize()
- const start=new T.Vector3(arc.side*6,end.y,end.z)
- const guide=new T.CubicBezierCurve3(start,start.clone().add(new T.Vector3(-arc.side*1.7,0,0)),end.clone().addScaledVector(tangent0,-2),end.clone())
- const points=guide.getSpacedPoints(160),guideLength=guide.getLength(),length=dist[count]
+ const start=new T.Vector3(),length=dist[count]
+ let points,guideLength,entrySlope,entryTime
+ function setEntry(x,y,z,time=1.14){
+  start.set(x,y,z);entryTime=time
+  const reach=Math.max(1.7,Math.abs(x-end.x)*.29)
+  const guide=new T.CubicBezierCurve3(start,start.clone().add(new T.Vector3(-arc.side*reach,0,0)),end.clone().addScaledVector(tangent0,-2),end.clone())
+  points=guide.getSpacedPoints(160);guideLength=guide.getLength()
+  entrySlope=Math.min(2.5,(length/(FORM_END-entryTime))*entryTime/guideLength)
+ }
+ setEntry(arc.side*6,end.y,end.z)
  // Calculate the other strand's length too, for a coordinated final approach.
  let otherLength=0
  for(let j=0;j<arc.otherCount;j++)otherLength+=centerAt(arc.end+j).distanceTo(centerAt(arc.end+j+1))
- const entryTime=1.14,span=Math.min(length,otherLength*.90),entrySlope=(length/(FORM_END-entryTime))*entryTime/guideLength
+ const span=Math.min(length,otherLength*.90)
  const outward=new T.Vector3(arc.side,0,0)
  const v=new T.Vector3(),normal=new T.Vector3(),tangent=new T.Vector3(),ref=new T.Vector3(),frame=new T.Quaternion(),tmp=new T.Vector3()
  const sample=(s,out)=>{
@@ -88,7 +95,7 @@ export function createRope(source,arc){
   }
   for(const name of ['position','normal','uv'])g.attributes[name].needsUpdate=true
  }
- update(0);return {geometry:g,update,chain}
+ update(0);return {geometry:g,update,chain,setEntry,side:arc.side}
 }
 // Clip original triangle surfaces to horizontal slabs, preserving the source
 // normals/UVs; close cut contours with triangulated faces for solid layers.

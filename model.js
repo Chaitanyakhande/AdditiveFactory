@@ -6,7 +6,9 @@ import {layerPoses,LAYER_DURATION} from './KnotLayers'
 import {bakeKnotOcclusion} from './KnotLighting'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
-export function mount(canvas,mode=2,onAvailable){
+export function mount(canvas,mode=2,onAvailable,input=canvas){
+ const openStage=input!==canvas
+ let framing={scale:1,x:0,y:0},entryKey=''
  let renderer,gpu=null,cpu=null,softwareCanvas=null,usingSoftware=false
  function enableSoftware(){
   if(cpu){usingSoftware=true;renderer=cpu;return true}
@@ -32,7 +34,7 @@ export function mount(canvas,mode=2,onAvailable){
  if(gpu){renderer=gpu;canvas.dataset.renderer='webgl'}
  else if(!enableSoftware()){canvas.classList.add('fallback');onAvailable?.(false);return {setMode(){},replay(){},resetView(){},dispose(){}}}
  onAvailable?.(true)
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,100)
  cam.position.z=11.2
  const g=usingSoftware?createKnot(256,64):createKnot(),group=new T.Group();scene.add(group)
  const addAO=geo=>{if(!geo.attributes.knotAO)geo.setAttribute('knotAO',new T.BufferAttribute(bakeKnotOcclusion(geo)??new Float32Array(geo.attributes.position.count).fill(1),1));return geo}
@@ -208,7 +210,9 @@ export function mount(canvas,mode=2,onAvailable){
   // The incoming arcs start apart in the wider framing, then camera eases back
   // to the original close-up with the exact original knot orientation.
   const settle=smooth(2.5,FORM_END,elapsed)
-  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*2.15)/rz
+  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*2.15)/rz*framing.scale
+  const halfH=cam.position.z*Math.tan(Math.PI*cam.fov/360)
+  cam.position.x=-framing.x*halfH*cam.aspect;cam.position.y=-framing.y*halfH
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
   group.position.y=.065*Math.sin(phase*2)*idle
   const renderStart=usingSoftware?performance.now():0
@@ -228,7 +232,21 @@ export function mount(canvas,mode=2,onAvailable){
  media.addEventListener('change',motion);document.addEventListener('visibilitychange',wake)
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
-  compact=w<=480
+  const target=input.getBoundingClientRect(),bounds=canvas.getBoundingClientRect()
+  compact=target.width<=480
+  if(openStage&&target.height>0&&bounds.width>0){
+   framing={scale:h/target.height,x:2*(target.left+target.width/2-bounds.left)/bounds.width-1,y:1-2*(target.top+target.height/2-bounds.top)/bounds.height}
+   const key=[w,h,target.width,target.height,framing.x,framing.y].map(n=>n.toFixed(2)).join(':')
+   if(key!==entryKey){
+    entryKey=key
+    const halfH=(compact?13.4:14.1)*framing.scale*Math.tan(Math.PI*cam.fov/360),halfW=halfH*w/h
+    const cx=-framing.x*halfW,cy=-framing.y*halfH
+    for(const rope of ropes){
+     const y=compact?halfH*(rope.side<0?.28:-.28)/framing.scale:cy+halfH*(rope.side<0?-.56:.58)
+     rope.setEntry(cx+rope.side*(halfW+1.6),y,0,compact?1.55:1.95)
+    }
+   }
+  }
   const ratio=usingSoftware?Math.min(Math.max(1.35,devicePixelRatio),1.8,Math.sqrt(950000/(w*h)))*quality:Math.min(Math.max(devicePixelRatio,compact?1:1.3),compact?2.1:1.8,Math.sqrt((compact?1250000:1800000)/(w*h)))*quality
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio))
   cam.aspect=w/h;cam.updateProjectionMatrix()
@@ -236,14 +254,14 @@ export function mount(canvas,mode=2,onAvailable){
   if(usingSoftware){softwareCanvas.style.width=w+'px';softwareCanvas.style.height=h+'px'}
   if(!usingSoftware&&(surface.width!==pw||surface.height!==ph)||usingSoftware&&(surface.dataset.pixelW!==String(pw)||surface.dataset.pixelH!==String(ph))){renderer.setSize(pw,ph,false);surface.dataset.pixelW=String(pw);surface.dataset.pixelH=String(ph)}
  }
- const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);fit()
+ const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);if(openStage)resize.observe(input);fit()
  const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
- canvas.onpointerdown=e=>{
+ input.onpointerdown=e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp})
-  canvas.setPointerCapture(e.pointerId);vx=vy=0;pinch=distance();lastMove=e.timeStamp;lastInput=performance.now();schedule()
+  input.setPointerCapture(e.pointerId);vx=vy=0;pinch=distance();lastMove=e.timeStamp;lastInput=performance.now();schedule()
  }
- canvas.onpointermove=e=>{
+ input.onpointermove=e=>{
   const old=pointers.get(e.pointerId);if(!old)return
   const dx=e.clientX-old.x,dy=e.clientY-old.y,step=clamp((e.timeStamp-old.t)/1000,.008,.10)
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp})
@@ -262,10 +280,10 @@ export function mount(canvas,mode=2,onAvailable){
   if(hadPinch||e.type!=='pointerup'||e.timeStamp-lastMove>110||reduced)vx=vy=0
   lastInput=performance.now();schedule()
  }
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer
+ input.onpointerup=input.onpointercancel=input.onlostpointercapture=endPointer
  function wheel(e){if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomBy(Math.exp(-e.deltaY*.002))}
- canvas.addEventListener('wheel',wheel,{passive:false})
- canvas.onkeydown=e=>{
+ input.addEventListener('wheel',wheel,{passive:false})
+ input.onkeydown=e=>{
   if(e.key.startsWith('Arrow')){e.preventDefault();y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;x=clamp(x+(e.key==='ArrowUp'?-.2:e.key==='ArrowDown'?.2:0),-1.48,1.48);vx=vy=0;lastInput=performance.now();schedule()}
   else if(e.key==='+'||e.key==='='){e.preventDefault();zoomBy(1.12)}
   else if(e.key==='-'){e.preventDefault();zoomBy(1/1.12)}
@@ -283,5 +301,5 @@ export function mount(canvas,mode=2,onAvailable){
   canvas.dataset.renderer='webgl';lost=false;quality=1;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()
  }
  canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
- return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);canvas.removeEventListener('wheel',wheel);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=canvas.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
+ return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);input.removeEventListener('wheel',wheel);input.onpointerdown=input.onpointermove=input.onpointerup=input.onpointercancel=input.onlostpointercapture=input.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
 }
