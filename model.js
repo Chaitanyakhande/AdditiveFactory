@@ -4,11 +4,14 @@ import {knotSoftware} from './KnotSoftware'
 import {createKnot,createRope,rangesFor,createSlices,smooth,FORM_END} from './KnotGeometry'
 import {layerPoses,LAYER_DURATION} from './KnotLayers'
 import {bakeKnotOcclusion} from './KnotLighting'
+import {journeyPose,journeyProcess} from './KnotJourney'
 const INTRO_END=7.35
 const SCAN_START=-.025,SCAN_END=1.025
-export function mount(canvas,mode=2,onAvailable,input=canvas){
+export function mount(canvas,mode=2,onAvailable,input=canvas,journeyTarget=null){
  const openStage=input!==canvas
  let framing={scale:1,x:0,y:0},entryKey=''
+ const stage=journeyTarget?canvas.parentElement:null,hero=stage?.closest('.hero'),steps=journeyTarget?.nextElementSibling
+ let journey={progress:0,visible:true},journeyFrame=0
  let renderer,gpu=null,cpu=null,softwareCanvas=null,usingSoftware=false
  function enableSoftware(){
   if(cpu){usingSoftware=true;renderer=cpu;return true}
@@ -141,7 +144,7 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
  let cad=1,scan=mode===0?SCAN_START:mode===1?SCAN_END:SCAN_START,glow=0,flow=0,flowAmount=0,idle=0,cadScan=0
  function draw(now=performance.now()){
   frame=0
-  if(!visible||document.hidden||disposed||lost)return
+  if((!visible&&!journeyTarget)||(!journey.visible&&journeyTarget)||document.hidden||disposed||lost)return
   // Keep the software path responsive and avoid monopolizing the CPU.
   if(usingSoftware&&!reduced&&last&&now-last<25){schedule();return}
   const real=last?(now-last)/1000:0,dt=Math.min(.05,real),timeline=Math.min(.18,real)
@@ -151,20 +154,22 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
    if(usingSoftware?softwareCost<29:real<.019){if(++good>(usingSoftware?360:compact?120:180)&&quality<.98){quality=Math.min(1,quality*1.08);good=0;fit()}}else good=0
   }
   last=now
-  if(reduced)elapsed=INTRO_END
+  if(reduced||journey.progress>.025)elapsed=INTRO_END
   else if(elapsed<INTRO_END)elapsed=Math.min(INTRO_END,elapsed+timeline)
   const forming=elapsed<FORM_END
   if(forming){for(const r of ropes){r.mesh.visible=true;if(!renderer.busy)r.update(elapsed)}mesh.visible=false}
   else {for(const r of ropes)r.mesh.visible=false}
   const finish=T.MathUtils.clamp((elapsed-FORM_END)/(INTRO_END-FORM_END),0,1)
-  const wantLayers=!forming&&elapsed>=INTRO_END&&chosen===1
+  const story=journey.progress>0&&!reduced?journeyProcess(journey.progress,chosen===0?SCAN_START:SCAN_END,chosen===1?1:0):null
+  const wantLayers=!forming&&elapsed>=INTRO_END&&(chosen===1||story?.split>0)
   if(wantLayers)requestSlices(true)
   else if(elapsed>1.8&&!reduced)requestSlices()
   const ease=reduced||first?1:1-Math.exp(-dt*7)
-  const splitTarget=wantLayers&&slices&&(reduced||scan>=1.014)?1:0
+  const splitTarget=story?(slices?story.split:0):wantLayers&&slices&&(reduced||scan>=1.014)?1:0
   // A linear master clock and disjoint per-gap windows give nine distinct
   // release events. Changing modes reverses from the exact current pose.
   if(reduced)split=splitTarget
+  else if(story){split=mix(split,splitTarget,1-Math.exp(-dt*17));if(Math.abs(split-splitTarget)<.001)split=splitTarget}
   else{const step=timeline/LAYER_DURATION;split+=clamp(splitTarget-split,-step,step)}
   if(slices){
    const poses=layerPoses(slices.length,split,phase,reduced)
@@ -179,11 +184,12 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
   }
   mesh.visible=!forming&&split===0
   const showIntro=elapsed<INTRO_END
-  const targetScan=showIntro?(forming?SCAN_START:mix(SCAN_START,SCAN_END,finish)):chosen===0&&(split===0||reduced)?SCAN_START:SCAN_END
+  const targetScan=story?story.scan:showIntro?(forming?SCAN_START:mix(SCAN_START,SCAN_END,finish)):chosen===0&&(split===0||reduced)?SCAN_START:SCAN_END
   // Animate the same single front in either direction at a steady rate.
   // Reversing the selected mode reverses its current position immediately.
   const beforeScan=scan
   if(showIntro||reduced||first&&chosen!==2)scan=targetScan
+  else if(story){scan=mix(scan,targetScan,1-Math.exp(-dt*17));if(Math.abs(scan-targetScan)<.001)scan=targetScan}
   else{const step=timeline*(SCAN_END-SCAN_START)/2.55;scan+=clamp(targetScan-scan,-step,step)}
   cad=1
   const advancing=!reduced&&!forming&&(showIntro||Math.abs(scan-beforeScan)>1e-6)
@@ -210,7 +216,8 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
   // The incoming arcs start apart in the wider framing, then camera eases back
   // to the original close-up with the exact original knot orientation.
   const settle=smooth(2.5,FORM_END,elapsed)
-  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*2.15)/rz*framing.scale
+  const viewZoom=story?mix(rz,1,smooth(0,.25,journey.progress)):rz
+  cam.position.z=(mix(compact?13.4:14.1,compact?10.25:11.2,settle)+split*2.15)/viewZoom*framing.scale
   const halfH=cam.position.z*Math.tan(Math.PI*cam.fov/360)
   cam.position.x=-framing.x*halfH*cam.aspect;cam.position.y=-framing.y*halfH
   group.rotation.set((.33*settle+rx-.33)+.13*Math.sin(phase)*idle,(-.25*settle+ry+.25)+.23*Math.sin(phase)*idle,(-.32+.07*Math.sin(phase)*idle)*settle)
@@ -224,15 +231,28 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
   canvas.classList.add('modelReady');first=false
   if(!reduced)schedule()
  }
- function schedule(){if(!frame&&visible&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
- const observer=new IntersectionObserver(([e])=>{if(visible!==e.isIntersecting)last=0;visible=e.isIntersecting;if(visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
+ function schedule(){if(!frame&&(journeyTarget?journey.visible:visible)&&!document.hidden&&!disposed&&!lost)frame=requestAnimationFrame(draw)}
+ const observer=new IntersectionObserver(([e])=>{if(visible!==e.isIntersecting)last=0;visible=e.isIntersecting;if(visible||journeyTarget&&journey.visible)schedule();else{cancelAnimationFrame(frame);frame=0}})
  observer.observe(canvas)
  function wake(){last=0;if(document.hidden){cancelAnimationFrame(frame);frame=0;pointers.clear();vx=vy=0;pinch=0}else schedule()}
- function motion(){reduced=media.matches;if(reduced)elapsed=INTRO_END;wake()}
+ function motion(){reduced=media.matches;if(reduced)elapsed=INTRO_END;updateJourney();wake()}
  media.addEventListener('change',motion);document.addEventListener('visibilitychange',wake)
+ function updateJourney(){
+  if(!hero||disposed)return
+  const a=hero.getBoundingClientRect(),b=input.getBoundingClientRect(),c=journeyTarget.getBoundingClientRect()
+  if(a.width<1||a.height<1||b.height<1)return
+  const next=journeyPose(a,b,c,window.innerHeight,!reduced&&c.height>0)
+  const was=journey.visible;journey=next
+  framing={scale:next.scale,x:next.x,y:next.y}
+  stage.style.transform=next.offset?'translate3d(0,'+next.offset+'px,0)':''
+  if(steps){const label=journeyProcess(next.progress,SCAN_END,0).stage;if(steps.dataset.stage!==label)steps.dataset.stage=label}
+  if(!was&&next.visible)last=0
+  if(!next.visible){cancelAnimationFrame(frame);frame=0}else schedule()
+ }
+ function onJourneyScroll(){if(!journeyFrame)journeyFrame=requestAnimationFrame(()=>{journeyFrame=0;updateJourney()})}
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
-  const target=input.getBoundingClientRect(),bounds=canvas.getBoundingClientRect()
+  const target=input.getBoundingClientRect(),bounds=hero?hero.getBoundingClientRect():canvas.getBoundingClientRect()
   compact=target.width<=480
   if(openStage&&target.height>0&&bounds.width>0){
    framing={scale:h/target.height,x:2*(target.left+target.width/2-bounds.left)/bounds.width-1,y:1-2*(target.top+target.height/2-bounds.top)/bounds.height}
@@ -254,7 +274,7 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
   if(usingSoftware){softwareCanvas.style.width=w+'px';softwareCanvas.style.height=h+'px'}
   if(!usingSoftware&&(surface.width!==pw||surface.height!==ph)||usingSoftware&&(surface.dataset.pixelW!==String(pw)||surface.dataset.pixelH!==String(ph))){renderer.setSize(pw,ph,false);surface.dataset.pixelW=String(pw);surface.dataset.pixelH=String(ph)}
  }
- const resize=new ResizeObserver(()=>{fit();schedule()});resize.observe(canvas);if(openStage)resize.observe(input);fit()
+ const resize=new ResizeObserver(()=>{fit();updateJourney();schedule()});resize.observe(canvas);if(openStage)resize.observe(input);if(journeyTarget){resize.observe(journeyTarget);window.addEventListener("scroll",onJourneyScroll,{passive:true})};fit();updateJourney()
  const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
  input.onpointerdown=e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return
@@ -301,5 +321,6 @@ export function mount(canvas,mode=2,onAvailable,input=canvas){
   canvas.dataset.renderer='webgl';lost=false;quality=1;canvas.classList.remove('fallback');last=0;fit();onAvailable?.(true);schedule()
  }
  canvas.addEventListener('webglcontextlost',contextLost);canvas.addEventListener('webglcontextrestored',contextRestored)
- return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);input.removeEventListener('wheel',wheel);input.onpointerdown=input.onpointermove=input.onpointerup=input.onpointercancel=input.onlostpointercapture=input.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
+ return {setMode(next){chosen=next;if(next!==2){elapsed=INTRO_END;}if(reduced)first=true;schedule()},resetView,replay(){if(reduced)return;elapsed=0;split=0;chosen=2;cad=1;scan=SCAN_START;glow=0;phase=0;flow=0;flowAmount=0;cadScan=0;idle=0;resume=1;x=rx=.33;y=ry=-.25;zoom=rz=1;vx=vy=0;lastInput=-Infinity;last=0;schedule()},dispose(){disposed=true;window.removeEventListener("scroll",onJourneyScroll);cancelAnimationFrame(journeyFrame);if(stage)stage.style.transform="";observer.disconnect();media.removeEventListener('change',motion);document.removeEventListener('visibilitychange',wake);resize.disconnect();canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);input.removeEventListener('wheel',wheel);input.onpointerdown=input.onpointermove=input.onpointerup=input.onpointercancel=input.onlostpointercapture=input.onkeydown=null;sliceWorker?.terminate();sliceWorker=null;pointers.clear();cancelAnimationFrame(frame);g.dispose();for(const r of ropes)r.geometry.dispose();if(slices)for(const s of slices)s.geometry.dispose();mat.dispose();cpu?.dispose();softwareCanvas?.remove();gpu?.dispose();gpu?.forceContextLoss()}}
 }
+

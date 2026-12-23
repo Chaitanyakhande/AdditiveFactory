@@ -82,9 +82,9 @@ const instance=useRef(),modeRef=useRef(mode)
 modeRef.current=mode
 effect(()=>{
  let visible=false,disposed=false,job=0
- const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current,setAvailable,input.current)})}
- const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;start()},{rootMargin:'0px'})
- io.observe(ref.current);window.addEventListener('afprintend',start)
+ const start=()=>{if(disposed||!visible||instance.current||document.documentElement.classList.contains('af-printing'))return;cancelAnimationFrame(job);job=requestAnimationFrame(()=>{if(!disposed&&visible&&!instance.current)instance.current=mount(ref.current,modeRef.current,setAvailable,input.current,document.querySelector(".journeyTarget"))})}
+ const seen=new Map(),io=new IntersectionObserver(entries=>{for(const entry of entries)seen.set(entry.target,entry.isIntersecting);visible=[...seen.values()].some(Boolean);start()},{rootMargin:'0px'})
+ io.observe(ref.current);const target=document.querySelector('.journeyTarget');if(target)io.observe(target);window.addEventListener('afprintend',start)
  return()=>{disposed=true;cancelAnimationFrame(job);io.disconnect();window.removeEventListener('afprintend',start);instance.current?.dispose()}
 },[])
 effect(()=>instance.current?.setMode(mode),[mode])
@@ -97,9 +97,10 @@ const {path,current}=useRoute(d)
 if(!d)return d===false?'Unable to load website. Please reload.':logo
 return <><header>{logo}<nav className={open?'open':''} onClick={()=>toggle(false)}><a href="/#infrastructure">Workshop</a><a href="/#services">Services</a><a href="/#materials">Materials</a><a href="/#industries">Industries</a><a href="/gallery/">Our work</a><a href="/#about">About us</a></nav><a className="cta" href="#contact">Get a quote ↗</a><button className="menu" aria-expanded={open} aria-label="Menu" onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></header>
 <main key={path} tabIndex={-1}>{/^\/gallery\/?$/.test(location.pathname)?null:current>=0?<Service id={current} d={d}/>:<><div className="hero"><article><small>3D PRINTING & CUSTOM PARTS · MUMBAI</small><h1>{d.headline.replace(/\.$/,'')}<em>{d.headline.endsWith('.')?'.':''}</em></h1><p>{d.intro}</p><div className="heroLinks"><a className="cta" href="#services">Find the right service ↓</a><a className="heroWork" href="/gallery/">Explore our work ↗</a></div></article><Model/></div>
-<section id="services"><small>SERVICES</small><h2>What do you need?</h2><p>Choose the closest example to see how it works. If you’re unsure, <a className="helpLink" href="#contact">describe your idea</a> and we’ll help you choose.</p><Guide d={d}/></section>
+<section id="services"><div className="journeyIntro"><div className="journeyCopy"><small>SERVICES</small><h2>What do you need?</h2><p>Choose the closest example to see how it works. If you’re unsure, <a className="helpLink" href="#contact">describe your idea</a> and we’ll help you choose.</p><a className="journeyLink" href="#service-options">Explore manufacturing services ↓</a></div><div className="journeyVisual"><div className="journeyTarget" aria-hidden="true"/><div className="journeySteps" aria-label="From digital model to finished part"><span data-step="cad">Digital model</span><span data-step="layers">Sliced layers</span><span data-step="finished">Finished part</span></div></div></div><div className="journeyServices" id="service-options"><Guide d={d}/></div></section>
 <Facility d={d}/><Materials select={select}/><section id="industries"><small>INDUSTRIES</small><h2>What people make</h2><p>Choose an industry to see an example, from a toy car with moving wheels to a model of a room.</p><Guide d={d} industry/></section>
 <About d={d}/>
 </>}<Gallery site={d} api={api} page={current}/><QuoteSection current={current} d={d} material={material} select={select} demo={true} submit={data=>api('contact',data)}/></main><footer>{logo}<a href="/admin/">{shared?"CMS":"Demo CMS"}</a><nav className="social"><a href="https://www.linkedin.com/company/additivefactory/">LinkedIn</a><a href="https://www.instagram.com/additivefactory.in">Instagram</a><a href="https://www.youtube.com/@additivefactory">YouTube</a></nav><a href="#">Back to top ↑</a></footer></>}
 createRoot(document.querySelector('#root')).render(location.pathname.startsWith('/admin')?<Dashboard api={api} demo={!shared} shared={shared}/>:<Site/>)
+
 
