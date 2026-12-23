@@ -75,3 +75,10 @@
 @media(prefers-reduced-motion:reduce){#services .journeyIntro{min-height:0;grid-template-columns:1fr}.journeyVisual{display:none}.hero .knotStage{will-change:auto}}
 main:has(.heroModel.fallback) #services .journeyIntro{min-height:0;grid-template-columns:1fr}
 main:has(.heroModel.fallback) .journeyVisual{display:none}
+
+/* The inspection controls belong to the hero, not the traveling object. */
+.hero .knotTools{transition:opacity .18s ease,visibility .18s}
+.hero[data-traveling="true"] .knotTools:not(:focus-within){opacity:0;visibility:hidden;pointer-events:none}
+.hero[data-traveling="true"] .knotInteraction:not(:focus){visibility:hidden;pointer-events:none}
+#services .journeyIntro{border-top:0;background:radial-gradient(ellipse at 74% 50%,#26475a 0,transparent 62%),#0b1a28}
+@media(prefers-reduced-motion:reduce){.hero .knotTools{transition:none}}
