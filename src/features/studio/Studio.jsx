@@ -1,16 +1,16 @@
-import {assemble,materials,quoteMaterials,wireSurface} from './StudioScene'
+import {assemble,materials,quoteMaterials,wireSurface} from '../../three/studio/StudioScene'
 export {quoteMaterials}
-import {useVisible} from './Motion'
-import {software} from './Software'
-import {studioGPU,workerClient} from './StudioRenderer'
+import {useVisible} from '../../motion/Motion'
+import {software} from '../../three/studio/Software'
+import {studioGPU,workerClient} from '../../three/studio/StudioRenderer'
 import React,{useState,useEffect,useRef} from 'react'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {parseModel,packModel,fittedDistance} from './ModelGeometry'
-import {readModel,modelErrorMessage} from './ModelImport'
-export {readModel,modelErrorMessage,parseModelAsync} from './ModelImport'
+import {parseModel,packModel,fittedDistance} from '../../three/model/ModelGeometry'
+import {readModel,modelErrorMessage} from '../../three/model/ModelImport'
+export {readModel,modelErrorMessage,parseModelAsync} from '../../three/model/ModelImport'
 export {parseModel}
 
 export function decodePreview(buffer){

@@ -8,14 +8,14 @@ db.exec("CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY,stage TEXT,amou
 const {validate,visible}=require('./projects.cjs')
 db.exec("CREATE TABLE IF NOT EXISTS showcase(id TEXT PRIMARY KEY, body BLOB)")
 const gallery=()=>JSON.parse(db.prepare('SELECT data FROM content WHERE id=2').get()?.data||'[]')
-const seed=require('./catalogue.json')
+const seed=require('../content/catalogue.json')
 const hits=new Map()
 setInterval(()=>hits.clear(),60000).unref()
 http.createServer(async(q,r)=>{
 function send(x,status=200,type='application/json'){r.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});r.end(typeof x==='string'||Buffer.isBuffer(x)?x:JSON.stringify(x))}
 try{
 let path=q.url.split('?')[0]
-const route=require('./routes.json').find(slug=>path==='/services/'+slug||path==='/services/'+slug+'/')
+const route=require('../content/routes.json').find(slug=>path==='/services/'+slug||path==='/services/'+slug+'/')
 if(route){r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return r.end(fs.readFileSync('public/services/'+route+'/index.html'))}
 const post=q.method==='POST'
 if(!path.startsWith('/api/')){

@@ -1,8 +1,8 @@
 /* Reproducible GPU-independent 3D fallback assets. Build with esbuild for Node.
    Usage: node <bundle> <scene-id>, or <material-id> for the four samples. */
 import * as T from 'three'
-import {assemble} from './StudioScene'
-import {software} from './Software'
+import {assemble} from '../src/three/studio/StudioScene'
+import {software} from '../src/three/studio/Software'
 import {spawnSync} from 'node:child_process'
 import {mkdirSync} from 'node:fs'
 const arg=process.argv[2],material=arg.startsWith('m'),id=material?5:Number(arg),idx=material?Number(arg.slice(1)):0

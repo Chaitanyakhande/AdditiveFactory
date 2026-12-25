@@ -1,11 +1,11 @@
-const siteCopy=require('../siteCopy.cjs')
-const mesh=require('../preview.cjs')
+const siteCopy=require('../server/siteCopy.cjs')
+const mesh=require('../server/preview.cjs')
 const {get,put,del}=require('@vercel/blob')
 const {createHash,timingSafeEqual}=require('node:crypto')
-const seed=require('../catalogue.json')
+const seed=require('../content/catalogue.json')
 const hash=s=>createHash('sha256').update(s).digest()
 const options={access:'private',useCache:false}
-const {validate,visible,assets,prefix,key:validKey}=require('../projects.cjs')
+const {validate,visible,assets,prefix,key:validKey}=require('../server/projects.cjs')
 const partPath=id=>'models/'+id+'.bin'
 const imagePath=id=>'photos/'+id+'.webp'
 async function read(name,fallback){

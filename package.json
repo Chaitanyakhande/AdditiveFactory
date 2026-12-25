@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "build": "esbuild backend-app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outfile=public/app.js --external:/poster.jpg && esbuild app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outdir=dist --external:/poster.jpg && esbuild KnotWorker.js --bundle --minify --outfile=public/knot-worker.js && esbuild StudioWorker.js --bundle --minify --outfile=public/studio-worker.js && esbuild KnotRenderWorker.js --bundle --minify --outfile=public/knot-render-worker.js && esbuild ModelParseWorker.js --bundle --minify --outfile=public/model-parse-worker.js && node pages.cjs",
-    "start": "node server.cjs",
-    "demo": "node demo.cjs"
+    "build": "esbuild src/backend-app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outfile=public/app.js --external:/poster.jpg && esbuild src/app.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outdir=dist --external:/poster.jpg && esbuild src/three/knot/KnotWorker.js --bundle --minify --outfile=public/knot-worker.js && esbuild src/three/studio/StudioWorker.js --bundle --minify --outfile=public/studio-worker.js && esbuild src/three/knot/KnotRenderWorker.js --bundle --minify --outfile=public/knot-render-worker.js && esbuild src/three/model/ModelParseWorker.js --bundle --minify --outfile=public/model-parse-worker.js && node scripts/pages.cjs",
+    "start": "node server/server.cjs",
+    "demo": "node scripts/demo.cjs",
+    "test": "npm run build && esbuild tests/testImportWorker.js tests/testMeshRendering.js --bundle --platform=node --format=esm --out-extension:.js=.mjs --outdir=.test-build && node .test-build/testImportWorker.mjs && node .test-build/testMeshRendering.mjs"
   },
   "keywords": [],
   "author": "",

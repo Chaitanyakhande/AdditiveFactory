@@ -5,7 +5,7 @@ import {STLExporter} from 'three/addons/exporters/STLExporter.js'
 import {Worker as NodeWorker} from 'node:worker_threads'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-import {parseModelAsync} from './ModelImport'
+import {parseModelAsync} from '../src/three/model/ModelImport'
 const workerPath=resolve('dist/model-parse-worker.js')
 class LocalWorker{
  constructor(){

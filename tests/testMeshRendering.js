@@ -2,9 +2,9 @@
    both display modes at desktop/mobile aspect ratios. Run with esbuild Node. */
 import * as T from 'three'
 import {STLExporter} from 'three/addons/exporters/STLExporter.js'
-import {parseModel,prepareNormals,packModel,unpackModel,fittedDistance,interactionGeometry} from './ModelGeometry'
-import {software} from './Software'
-import {assemble} from './StudioScene'
+import {parseModel,prepareNormals,packModel,unpackModel,fittedDistance,interactionGeometry} from '../src/three/model/ModelGeometry'
+import {software} from '../src/three/studio/Software'
+import {assemble} from '../src/three/studio/StudioScene'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 // 838,800 faces, same count as the reported 40 MB ornament upload.

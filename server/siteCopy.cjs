@@ -1,5 +1,5 @@
-const defaults=require('./catalogue.json')
-const original=require('./original-copy.json')
+const defaults=require('../content/catalogue.json')
+const original=require('../content/original-copy.json')
 // Upgrade untouched fields even if a previous CMS save included every default.
 module.exports=function siteCopy(saved={}){
  const result={...defaults}

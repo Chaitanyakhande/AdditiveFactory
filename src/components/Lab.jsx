@@ -1,4 +1,4 @@
-import {useVisible} from './Motion'
+import {useVisible} from '../motion/Motion'
 import React,{useState,useRef,useEffect} from 'react'
 const labels=['Layer height','Copies per pour','Scan position','Scale','Choose a step']
 const ticks=[['0.1 mm','0.2 mm','0.3 mm'],['1 copy','2 copies'],[],['1:50','1:100','1:200'],['Place the part','Line it up','Hold it still']]

@@ -1,7 +1,7 @@
-import slugs from './routes.json'
-import {Viewer} from './Studio'
+import slugs from '../../content/routes.json'
+import {Viewer} from '../features/studio/Studio'
 import React,{useState,useEffect,useRef} from 'react'
-import seed from './catalogue.json'
+import seed from '../../content/catalogue.json'
 export const guides=[
 ["Printing a bracket", "Software divides the design into thin layers.", "The printer follows each layer, laying down melted plastic.", "The layers join to form a bracket we can smooth or paint."],
 ["Making matching copies", "We make a soft silicone mould around the first piece.", "We fill the mould with liquid plastic and remove trapped air.", "When the plastic sets, we open the mould and lift out the copy."],

@@ -1,0 +1,21 @@
+# Dependencies and generated bundles
+node_modules/
+dist/
+.test-build/
+public/app.js
+public/app.css
+public/*-worker.js
+public/*.woff
+public/*.woff2
+public/home.html
+public/admin/
+public/gallery/
+public/services/
+
+# Local data and secrets
+factory.db
+factory.db-*
+.env
+.env.*
+!.env.example
+.vercel/

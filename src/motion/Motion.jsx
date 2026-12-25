@@ -1,6 +1,6 @@
 import React,{useLayoutEffect,useEffect,useState} from 'react'
-import slugs from './routes.json'
-import './motion.css'
+import slugs from '../../content/routes.json'
+import '../styles/motion.css'
 
 const clean=p=>p.replace(/\/$/,'')
 const motion=matchMedia('(prefers-reduced-motion: reduce)')

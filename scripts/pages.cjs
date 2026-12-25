@@ -1,10 +1,10 @@
 const fs = require('node:fs')
-const slugs = require('./routes.json')
-const d = require('./catalogue.json')
+const slugs = require('../content/routes.json')
+const d = require('../content/catalogue.json')
 const escape = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
 const fallback = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Additive Factory | Additive Manufacturing</title><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/app.js"></script></html>'
 const base = fs.existsSync('public/index.html') ? fs.readFileSync('public/index.html','utf8') : fallback
-const intro=fs.readFileSync('entrance.html','utf8')
+const intro=fs.readFileSync('src/motion/entrance.html','utf8')
 const fonts=fs.readdirSync('dist').filter(f=>/^montserrat-latin-(400|700)-.*\.woff2$/.test(f)).map(f=>'<link rel="preload" href="/'+f+'" as="font" type="font/woff2" crossorigin>').join('')
 const markup=(shared,admin=false)=>base.replace('<title>',fonts+'<title>')
  .replace('<title>',shared&&!admin?'<link rel="preload" href="/api/cms?op=site" as="fetch" crossorigin><title>':'<title>')

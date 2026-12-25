@@ -1,4 +1,4 @@
-import {finishEntrance} from './Motion'
+import {finishEntrance} from '../../motion/Motion'
 import React,{useState,useEffect} from 'react'
 
 export function localMedia(items){
@@ -28,8 +28,8 @@ async function resize(file){
  return src
 }
 import {useRef} from 'react'
-import {decodePreview,parseModel,parseModelAsync,Viewer} from './Studio'
-import './gallery.css'
+import {decodePreview,parseModel,parseModelAsync,Viewer} from '../studio/Studio'
+import '../../styles/gallery.css'
 const focal=p=>({objectPosition:(p.x??50)+'% '+(p.y??50)+'%'})
 const category=(p,site)=>p.page>=0?site['service'+(p.page+1)]:''
 const name=p=>p.title||p.alt

@@ -1,8 +1,8 @@
-import {Viewer,readModel} from './Studio'
-import {demoFile} from './demoFiles'
-import {Images} from './Media'
+import {Viewer,readModel} from '../studio/Studio'
+import {demoFile} from '../../utils/demoFiles'
+import {Images} from '../gallery/Media'
 import React,{useState as state,useEffect,useRef} from 'react'
-import './dashboard.css'
+import '../../styles/dashboard.css'
 const stages=['New','Reviewing','Quoted','Won','Closed']
 const labels=['Overview','Enquiries','Quotations','Site content','Products']
 const icons=['M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z','M3 5H21V19H3ZM3 6L12 13L21 6','M5 3H15L19 7V21H5ZM9 11H15M9 15H14','M4 4H20V20H4ZM4 9H20M10 9V20','M3 4H21V20H3ZM3 17L10 9L15 15L18 12L21 16']

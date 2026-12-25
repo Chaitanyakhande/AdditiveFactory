@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {assemble} from './StudioScene'
 import {software} from './Software'
-import {unpackModel,interactionGeometry} from './ModelGeometry'
+import {unpackModel,interactionGeometry} from '../model/ModelGeometry'
 const scenes=new Map()
 let surface,renderer
 const camera=new T.PerspectiveCamera(34,1,.05,100)

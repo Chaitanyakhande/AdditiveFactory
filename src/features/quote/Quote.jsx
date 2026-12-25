@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {Viewer,readModel,quoteData,quoteMaterials,modelErrorMessage} from './Studio'
-import './quote.css'
+import {Viewer,readModel,quoteData,quoteMaterials,modelErrorMessage} from '../studio/Studio'
+import '../../styles/quote.css'
 
 const HELP='Help me choose'
 const stages=['Configure','Design file','Contact']

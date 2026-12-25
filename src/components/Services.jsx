@@ -1,7 +1,7 @@
 import DeepDive from './Lab'
 import React from 'react'
 import {Player} from './Guide'
-import slugs from './routes.json'
+import slugs from '../../content/routes.json'
 export default function Service({d,id}){
  const n=id+1
  return <>
